@@ -308,3 +308,49 @@ describe("GoHighLevel: editar a regra pela etapa (revisão do SaaS)", () => {
     expect((result as { message: string }).message).toMatch(/precisa de um pipeline e uma etapa/u);
   });
 });
+
+describe("GoHighLevel: valor fixo de reserva é opcional também na edição", () => {
+  it("com pipeline e etapa, apagar o valor manda defaultValueCents: null (a API aceita)", async () => {
+    const { providerRule, numbers, connections, capabilities } = await import("./conversions-fixtures");
+    const { buildRuleUpdatePayload, ruleEditDraft } = await import(
+      "../src/app/(app)/conversions/rule-edit"
+    );
+    const rule = {
+      ...providerRule({
+        id: "rule_ghl_stage_value",
+        triggerType: "provider_automation",
+        origin: "automation_gohighlevel",
+        eventName: "Purchase",
+        connectionId: "conn_ghl",
+        scope: "all_numbers",
+      }),
+      ghlOpportunityReader: true,
+      ghlStage: {
+        pipelineId: "PIPELINE_A",
+        pipelineName: "Funil Exemplo",
+        stageId: "STAGE_1",
+        stageName: "Ganho",
+      },
+      conversionRule: {
+        ...providerRule({ id: "x", triggerType: "provider_automation", origin: "automation_gohighlevel", eventName: "Purchase", connectionId: "conn_ghl", scope: "all_numbers" }).conversionRule,
+        defaultValueCents: 25000,
+      },
+    };
+    const draft = ruleEditDraft(rule, "automation_gohighlevel");
+    expect(draft.averageValue).not.toBe("");
+    const result = buildRuleUpdatePayload(
+      rule,
+      { ...draft, name: "Compra no GHL", averageValue: "" },
+      { numbers, connections, capabilities },
+    );
+    expect(result).toMatchObject({ ok: true, value: { defaultValueCents: null } });
+    // Sem etapa (leitor anterior) o valor continua obrigatório.
+    const previous = { ...rule, ghlOpportunityReader: false, ghlStage: undefined };
+    const blocked = buildRuleUpdatePayload(
+      previous,
+      { ...ruleEditDraft(previous, "automation_gohighlevel"), name: "Compra no GHL", averageValue: "" },
+      { numbers, connections, capabilities },
+    );
+    expect(blocked).toMatchObject({ ok: false });
+  });
+});

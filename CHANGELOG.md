@@ -17,6 +17,7 @@ Upgrade notes for students: [`docs/releases/unreleased.json`](docs/releases/unre
 
 ### Fixed
 
+- GoHighLevel: a rule with pipeline + stage can drop its fixed value on edit (it is only an optional fallback to the opportunity `lead_value`); the API no longer answers "Regras com valor fixo precisam manter um valor positivo" for these rules. Rules without a stage still require the fixed value.
 - Meta: "Testar" only drops a BM after `/me` confirms a dead credential (190/102). Throttling or Meta instability changes nothing ("Nada foi alterado"); a permission error marks only that account (`partial`). CAPI and the ctwa_clid routing are untouched.
 
 ## [1.8.3] - 2026-11-27

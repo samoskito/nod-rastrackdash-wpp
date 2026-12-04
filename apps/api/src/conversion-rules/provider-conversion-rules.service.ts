@@ -4495,6 +4495,22 @@ export class ProviderConversionRulesService {
     );
   }
 
+  /**
+   * GoHighLevel rule born on the opportunity reader (pipeline + stage): the
+   * value comes from the opportunity (lead_value); the rule's own is only an
+   * optional fallback and may be removed.
+   */
+  private isGhlOpportunityRule(rule: {
+    conversionRule: { triggerType: string };
+    parserRelease?: { provider: string; version: string } | null;
+  }): boolean {
+    return (
+      rule.conversionRule.triggerType === "provider_automation" &&
+      rule.parserRelease?.provider === "gohighlevel" &&
+      rule.parserRelease.version === GOHIGHLEVEL_AUTOMATION_V2_PARSER_VERSION
+    );
+  }
+
   /** Sales-platform rule (Payt, Braip): its parser release names it. */
   private isPaytAutomationRule(rule: PersistedProviderRule): boolean {
     return this.salesPlatformOfRule(rule) !== null;
@@ -4592,6 +4608,8 @@ export class ProviderConversionRulesService {
       nextValueMode !== "message_extracted" &&
       // ROI Chat: the sale carries its value; the rule's is only a fallback.
       !this.isRoichatPurchaseRule(current) &&
+      // GoHighLevel pipeline + stage: lead_value is the value; fixed is a fallback.
+      !this.isGhlOpportunityRule(current) &&
       !webhook.valueOptional
     ) {
       throw new BadRequestException(

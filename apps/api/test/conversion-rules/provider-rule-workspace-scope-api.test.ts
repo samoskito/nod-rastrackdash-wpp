@@ -2612,6 +2612,44 @@ describe("GoHighLevel pipeline stage rule (automation-v2, porte do SaaS #277)", 
     ).rejects.toThrow(/pipeline e etapa/u);
   });
 
+  it("Purchase with pipeline + stage: fixed value is an optional fallback (create empty, set, then remove)", async () => {
+    const world = createWorld({ gohighlevel: true });
+    const created = await world.service.createRule(
+      workspaceId,
+      providerConversionRuleCreateInputSchema.parse({
+        ...base,
+        eventName: "Purchase",
+        ghlOpportunityValue: true,
+        ghlStage: stage,
+      }),
+      "user_1",
+    );
+    expect(created.rule.conversionRule.defaultValueCents ?? null).toBeNull();
+
+    const withFallback = await world.service.updateRule(
+      workspaceId,
+      created.rule.id,
+      providerConversionRuleUpdateInputSchema.parse({ defaultValueCents: 25000 }),
+      "user_1",
+    );
+    expect(withFallback.conversionRule.defaultValueCents).toBe(25000);
+
+    // Removing the fallback must not be refused: lead_value is the value.
+    const cleared = await world.service.updateRule(
+      workspaceId,
+      created.rule.id,
+      providerConversionRuleUpdateInputSchema.parse({ defaultValueCents: null }),
+      "user_1",
+    );
+    expect(cleared.conversionRule.defaultValueCents ?? null).toBeNull();
+  });
+
+  it("Purchase WITHOUT the stage (automation-v1) still needs the fixed value", async () => {
+    expect(() =>
+      providerConversionRuleCreateInputSchema.parse({ ...base, eventName: "Purchase" }),
+    ).toThrow(/valor médio/u);
+  });
+
   it("refuses removing the stage of a v2 rule (it would send every stage change)", async () => {
     const world = createWorld({ gohighlevel: true });
     const created = await world.service.createRule(
