@@ -12,6 +12,7 @@ import type {
   MetaReportingAccountInputDto,
   MetaAssetSyncStatusDto,
 } from "@wpptrack/shared";
+import { parseMetaGraphErrorDetail } from "@wpptrack/shared";
 import { PrismaService } from "../../common/prisma/prisma.service";
 
 const CONFIGURED_DESTINATION_STATUS: MetaConversionDestinationStatus =
@@ -53,6 +54,7 @@ type MetaReportingAccountRecord = {
   lastSyncSince: string | null;
   lastSyncUntil: string | null;
   syncError: string | null;
+  syncErrorDetail?: unknown;
 };
 
 @Injectable()
@@ -318,6 +320,9 @@ export class MetaAssetsService {
       lastSyncSince: record.lastSyncSince ?? null,
       lastSyncUntil: record.lastSyncUntil ?? null,
       syncError: record.syncError,
+      syncErrorDetail: record.syncError
+        ? parseMetaGraphErrorDetail(record.syncErrorDetail)
+        : null,
     };
   }
 

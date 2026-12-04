@@ -7,6 +7,18 @@ Version 1.0.0 was the initial public release of the `nod-rastrackdash-wpp` stude
 
 ## [Unreleased]
 
+Upgrade notes for students: [`docs/releases/unreleased.json`](docs/releases/unreleased.json). **Migration: one additive migration (`20261207090000_meta_connection_stability`). No new variable.**
+
+### Changed
+
+- Meta: the real Meta error is stored (code, subcode, user title/message, fbtrace_id, sync step, token-free endpoint) on the ad account (`syncErrorDetail`), the BM (`validationErrorDetail`) and the IntegrationLog (`providerErrorCode` = real code such as `190/463`, `providerRequestId` = fbtrace_id, `responseSummary.metaErrors`). A sync where only some accounts fail is logged as `partial`. Integrations → Meta shows Meta's own text first, then what to do and a "Detalhes técnicos" block; per-subcode texts for 190 (463/467, 460, 458, 492, 464) and "Conta desativada" (port of SaaS #342).
+- Meta: swapping the token of a connection is never blocked anymore. The new token is saved and accounts are revalidated one by one: only accounts it cannot read are marked, a BM only drops when none of its accounts is readable, and nothing changes when Meta does not answer. The card shows "Conectado como" and, after the swap, who logged in, who it was before and which accounts lost access. The PalmUP login warns (never blocks) when the Facebook user differs from the one behind the BMs already connected.
+- Meta: `data_access_expires_at` is read via `debug_token` (best effort, existing `META_APP_ID`/`META_APP_SECRET`); 7 days before it, a panel-only notice says only listing new BMs/pages/pixels stops, while reports, metrics and conversions keep working. No WhatsApp or e-mail.
+
+### Fixed
+
+- Meta: "Testar" only drops a BM after `/me` confirms a dead credential (190/102). Throttling or Meta instability changes nothing ("Nada foi alterado"); a permission error marks only that account (`partial`). CAPI and the ctwa_clid routing are untouched.
+
 ## [1.8.3] - 2026-11-27
 
 Upgrade notes for students: [`docs/releases/1.8.3.json`](docs/releases/1.8.3.json). **Migration: one additive migration (`MetaAd.previewMissUntil`). No new variable.**

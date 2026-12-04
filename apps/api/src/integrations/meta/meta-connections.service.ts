@@ -3,8 +3,10 @@ import {
   ConflictException,
   Inject,
   Injectable,
+  Logger,
+  Optional,
 } from "@nestjs/common";
-import type { Prisma } from "@prisma/client";
+import { Prisma } from "@prisma/client";
 import type {
   MetaAdAccountAssetDto,
   MetaAssetSelectionInputDto,
@@ -19,10 +21,15 @@ import type {
   MetaPageAssetDto,
   MetaPixelAssetDto,
 } from "@wpptrack/shared";
-import { META_OAUTH_DISCONNECT_CONFIRMATION } from "@wpptrack/shared";
+import {
+  META_OAUTH_DISCONNECT_CONFIRMATION,
+  metaReconnectReportSchema,
+  type MetaReconnectReportDto,
+} from "@wpptrack/shared";
 import { PrismaService } from "../../common/prisma/prisma.service";
 import { MetaAdapter } from "./meta.adapter";
 import { clearMetaReportingSyncBlocks } from "./meta-reporting-sync-block";
+import { revalidateMetaBusinessConnectionsAfterLogin } from "./meta-relogin-revalidation";
 import { MetaTokenEncryptionService } from "./meta-token-encryption.service";
 
 export type SaveMetaConnectionInput = {
@@ -52,7 +59,17 @@ type MetaIntegrationRecord = {
   capiTokenTag: string | null;
   primaryConversionDestinationId: string | null;
   advancedRoutingEnabled: boolean;
+  facebookUserId?: string | null;
+  facebookUserName?: string | null;
+  dataAccessExpiresAt?: Date | null;
+  reconnectReport?: unknown;
   updatedAt: Date;
+};
+
+type MetaTokenIdentity = {
+  userId: string | null;
+  userName: string | null;
+  dataAccessExpiresAt: Date | null;
 };
 
 type MetaAssetSnapshotRecord = {
@@ -113,9 +130,12 @@ const ROOT_SNAPSHOT_KEY = "root";
 
 @Injectable()
 export class MetaConnectionsService {
+  private readonly logger = new Logger(MetaConnectionsService.name);
+
   constructor(
     @Inject(PrismaService) private readonly prisma: PrismaService,
     private readonly encryption: MetaTokenEncryptionService,
+    @Optional() private readonly adapter?: MetaAdapter,
   ) {}
 
   async getConnection(workspaceId: string): Promise<MetaConnectionDto> {
@@ -135,6 +155,9 @@ export class MetaConnectionsService {
         selectedAdAccountId: null,
         selectedPixelId: null,
         capiTokenConfigured: false,
+        facebookUserName: null,
+        dataAccessExpiresAt: null,
+        reconnectReport: null,
       };
     }
 
@@ -155,11 +178,24 @@ export class MetaConnectionsService {
       );
     }
 
+    const previous = (await this.prisma.metaIntegration.findUnique({
+      where: { workspaceId: input.workspaceId },
+    })) as MetaIntegrationRecord | null;
+    // Who logged in (id of /me) and the 90-day data access window. Best
+    // effort: the login is never blocked by these reads.
+    const identity = await this.readTokenIdentity(input.accessToken);
     const encrypted = this.encryption.encrypt(input.accessToken);
     const expiresAt = input.expiresInSeconds
       ? new Date(Date.now() + input.expiresInSeconds * 1000)
       : null;
     const connectedAt = new Date();
+    const identityData = {
+      ...(identity.userId ? { facebookUserId: identity.userId } : {}),
+      ...(identity.userName ? { facebookUserName: identity.userName } : {}),
+      ...(identity.dataAccessExpiresAt
+        ? { dataAccessExpiresAt: identity.dataAccessExpiresAt }
+        : {}),
+    };
     const data = {
       status: "connected",
       encryptedAccessToken: encrypted.encryptedAccessToken,
@@ -169,6 +205,7 @@ export class MetaConnectionsService {
       scopes: input.scopes,
       expiresAt,
       lastConnectedAt: connectedAt,
+      ...identityData,
     };
     const saved = await this.prisma.$transaction(async (transaction) => {
       const normalizedOAuthCredential =
@@ -183,12 +220,9 @@ export class MetaConnectionsService {
           workspaceId: input.workspaceId,
           ...data,
         },
-        update: {
-          ...data,
-          ...(normalizedOAuthCredential
-            ? { advancedRoutingEnabled: false }
-            : {}),
-        },
+        // A renewed login keeps the BM routing as it was: the BMs are
+        // revalidated right below instead of being sent back to review.
+        update: data,
       });
 
       if (normalizedOAuthCredential) {
@@ -208,31 +242,50 @@ export class MetaConnectionsService {
             lastValidatedAt: connectedAt,
             validationError: null,
             rotatedAt: connectedAt,
-          },
-        });
-        await transaction.metaBusinessConnection.updateMany({
-          where: {
-            workspaceId: input.workspaceId,
-            credentialId: normalizedOAuthCredential.id,
-          },
-          data: {
-            status: "validation_required",
-            validationError:
-              "Valide esta BM novamente após atualizar o login social",
+            ...(identity.userId ? { facebookUserId: identity.userId } : {}),
+            ...(identity.dataAccessExpiresAt
+              ? { dataAccessExpiresAt: identity.dataAccessExpiresAt }
+              : {}),
           },
         });
       }
 
       return {
         connection: savedConnection,
-        advancedRoutingRequiresReview: Boolean(normalizedOAuthCredential),
+        credentialId: normalizedOAuthCredential?.id ?? null,
       };
     });
-    const connection = saved.connection as MetaIntegrationRecord;
     // OAuth reconnect lifts the reporting-only breaker for the workspace.
     await clearMetaReportingSyncBlocks(this.prisma, {
       workspaceId: input.workspaceId,
     });
+    // Old behaviour sent every BM to "validation_required" here. Now the new
+    // token is checked right away: what it reaches stays active, only what it
+    // cannot reach is marked (per account).
+    const revalidation = saved.credentialId
+      ? await this.revalidateBusinessConnectionsAfterLogin({
+          workspaceId: input.workspaceId,
+          credentialId: saved.credentialId,
+          accessToken: input.accessToken,
+          userName: identity.userName,
+          now: connectedAt,
+        })
+      : { checked: true, lostAccounts: [], lostBusinesses: [] };
+    const report: MetaReconnectReportDto = {
+      at: connectedAt.toISOString(),
+      previousUserName: previous?.facebookUserName ?? null,
+      userName: identity.userName,
+      changedUser: Boolean(
+        previous?.facebookUserId &&
+        identity.userId &&
+        previous.facebookUserId !== identity.userId,
+      ),
+      ...revalidation,
+    };
+    const connection = (await this.prisma.metaIntegration.update({
+      where: { workspaceId: input.workspaceId },
+      data: { reconnectReport: report as Prisma.InputJsonValue },
+    })) as MetaIntegrationRecord;
     await this.recordMetaAudit({
       workspaceId: input.workspaceId,
       actorUserId: input.actorUserId ?? null,
@@ -243,11 +296,69 @@ export class MetaConnectionsService {
         tokenType: input.tokenType,
         scopes: input.scopes,
         expiresAt: expiresAt?.toISOString() ?? null,
-        advancedRoutingRequiresReview: saved.advancedRoutingRequiresReview,
+        changedUser: report.changedUser,
+        revalidated: report.checked,
+        lostAccounts: report.lostAccounts.length,
+        lostBusinesses: report.lostBusinesses.length,
       } as Prisma.InputJsonValue,
     });
 
     return this.toDto(connection);
+  }
+
+  /** /me (id, name) + debug_token (data_access_expires_at); never throws. */
+  private async readTokenIdentity(
+    accessToken: string,
+  ): Promise<MetaTokenIdentity> {
+    const identity: MetaTokenIdentity = {
+      userId: null,
+      userName: null,
+      dataAccessExpiresAt: null,
+    };
+
+    if (!this.adapter) {
+      return identity;
+    }
+
+    try {
+      const profile = await this.adapter.getTokenProfile({ accessToken });
+      identity.userId = profile.id;
+      identity.userName = profile.name;
+    } catch {
+      this.logger.warn("META_OAUTH_IDENTITY_UNAVAILABLE");
+    }
+
+    try {
+      const debug = await this.adapter.debugAccessToken({ accessToken });
+      identity.userId ??= debug?.userId ?? null;
+      identity.dataAccessExpiresAt = debug?.dataAccessExpiresAt ?? null;
+    } catch {
+      this.logger.warn("META_OAUTH_DEBUG_TOKEN_UNAVAILABLE");
+    }
+
+    return identity;
+  }
+
+  /**
+   * After a renewed social login: the BMs and accounts the new token reads
+   * stay active; accounts it cannot read are marked one by one (reporting
+   * breaker + "Sem acesso" in the front). A BM only goes to
+   * validation_required when none of its accounts is readable. When Meta
+   * does not answer, nothing changes (checked=false).
+   */
+  async revalidateBusinessConnectionsAfterLogin(input: {
+    workspaceId: string;
+    credentialId: string;
+    accessToken: string;
+    userName: string | null;
+    now: Date;
+  }): Promise<
+    Pick<MetaReconnectReportDto, "checked" | "lostAccounts" | "lostBusinesses">
+  > {
+    return revalidateMetaBusinessConnectionsAfterLogin(
+      { prisma: this.prisma, adapter: this.adapter, logger: this.logger },
+      input,
+    );
   }
 
   async disconnectOAuthConnection(input: {
@@ -796,7 +907,16 @@ export class MetaConnectionsService {
       selectedAdAccountId: record.selectedAdAccountId,
       selectedPixelId: record.selectedPixelId,
       capiTokenConfigured: Boolean(record.capiAccessTokenEncrypted),
+      facebookUserName: record.facebookUserName ?? null,
+      dataAccessExpiresAt: record.dataAccessExpiresAt?.toISOString() ?? null,
+      reconnectReport: this.parseReconnectReport(record.reconnectReport),
     };
+  }
+
+  private parseReconnectReport(value: unknown): MetaReconnectReportDto | null {
+    const parsed = metaReconnectReportSchema.safeParse(value);
+
+    return parsed.success ? parsed.data : null;
   }
 
   private toStatus(status: string): MetaConnectionStatusDto {

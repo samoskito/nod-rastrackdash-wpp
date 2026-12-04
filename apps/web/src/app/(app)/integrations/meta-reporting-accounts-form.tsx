@@ -8,6 +8,10 @@ import { PresentationMask } from "../../../components/presentation-mask";
 import { SubmitButton } from "../../../components/submit-button";
 import { routeSimulationMessage } from "./meta-orphan-route-text";
 import { MetaRouteSimulationDialog } from "./meta-route-simulation-dialog";
+import {
+  MetaGraphErrorNotice,
+  metaGraphErrorLabel,
+} from "./meta-graph-error-notice";
 
 type SaveMetaReportingAccountAction = (
   formData: FormData,
@@ -324,12 +328,20 @@ export function MetaReportingAccountsForm({
                   </td>
                   <td>
                     <span
-                      className={`event-chip${account.syncStatus === "error" ? " warn" : ""}`}
+                      className={`event-chip${account.syncError ? " warn" : ""}`}
                     >
-                      {syncStatusLabel(account.syncStatus)}
+                      {account.syncError
+                        ? metaGraphErrorLabel(
+                            account.syncErrorDetail,
+                            syncStatusLabel(account.syncStatus),
+                          )
+                        : syncStatusLabel(account.syncStatus)}
                     </span>
                     {account.syncError ? (
-                      <span>{account.syncError}</span>
+                      <MetaGraphErrorNotice
+                        detail={account.syncErrorDetail}
+                        fallbackText={account.syncError}
+                      />
                     ) : null}
                   </td>
                   <td>

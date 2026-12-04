@@ -36,6 +36,7 @@ import { isCrmCtwaContext } from "../crm-channels/crm-ctwa-context";
 import { resolveCtwaDestination } from "../inbound-webhooks/authorized-ctwa-destination";
 import { inboundMetaRouteMatches } from "../inbound-webhooks/inbound-webhook-meta-route-eligibility";
 import { InboundWebhookMetaRouteReaderService } from "../inbound-webhooks/inbound-webhook-meta-route-reader.service";
+import { parseMetaGraphErrorDetail } from "@wpptrack/shared";
 import { PrismaService } from "../common/prisma/prisma.service";
 import { ConversionEventsQueueService } from "../common/queue/conversion-events-queue.service";
 import { DiagnosticsQueueService } from "../common/queue/diagnostics-queue.service";
@@ -201,6 +202,7 @@ type IntegrationLogRecord = {
   adSetId: string | null;
   adId: string | null;
   jobId: string | null;
+  responseSummary?: Prisma.JsonValue | null;
 };
 
 type ConversionEventLogRecord = {
@@ -2343,8 +2345,40 @@ export class DiagnosticsService {
       campaignId: log.campaignId,
       adSetId: log.adSetId,
       adId: log.adId,
-      jobId: log.jobId
+      jobId: log.jobId,
+      metaErrors: this.integrationLogMetaErrors(log.responseSummary)
     };
+  }
+
+  /** Real Meta errors per account saved by the report sync (no token). */
+  private integrationLogMetaErrors(
+    summary: Prisma.JsonValue | null | undefined
+  ): DiagnosticIntegrationLogDto["metaErrors"] {
+    const raw =
+      summary && typeof summary === "object" && !Array.isArray(summary)
+        ? (summary as Record<string, unknown>).metaErrors
+        : null;
+
+    if (!Array.isArray(raw)) {
+      return [];
+    }
+
+    return raw.slice(0, 20).flatMap((item) => {
+      const detail = parseMetaGraphErrorDetail(item);
+
+      if (!detail) {
+        return [];
+      }
+
+      const adAccountId = (item as Record<string, unknown>).adAccountId;
+
+      return [
+        {
+          ...detail,
+          adAccountId: typeof adAccountId === "string" ? adAccountId : null
+        }
+      ];
+    });
   }
 
   private toConversionEventLogDto(

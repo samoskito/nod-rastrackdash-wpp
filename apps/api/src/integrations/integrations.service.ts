@@ -188,6 +188,9 @@ export class IntegrationsService {
         selectedAdAccountId: null,
         selectedPixelId: null,
         capiTokenConfigured: false,
+        facebookUserName: null,
+        dataAccessExpiresAt: null,
+        reconnectReport: null,
       };
     }
 

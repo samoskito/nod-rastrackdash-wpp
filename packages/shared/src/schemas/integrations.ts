@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { integrationStatuses } from "../statuses";
+import { metaGraphErrorDetailSchema } from "../meta-graph-errors";
 
 // "uazapi_byo" is the WhatsappProviderRegistry id for the BYO Uazapi
 // adapter (F5.2) — the health summary now reports it instead of the
@@ -405,6 +406,25 @@ export const metaOAuthDisconnectResultSchema = z.object({
   }),
 });
 
+export const metaReconnectReportSchema = z.object({
+  at: z.string().datetime(),
+  previousUserName: z.string().nullable(),
+  userName: z.string().nullable(),
+  /** O login novo e de outro usuario do Facebook (id de /me diferente). */
+  changedUser: z.boolean(),
+  /** false quando a Meta nao respondeu e as BMs ficaram como estavam. */
+  checked: z.boolean(),
+  lostAccounts: z.array(
+    z.object({ adAccountId: z.string(), adAccountName: z.string() }),
+  ),
+  lostBusinesses: z.array(
+    z.object({
+      businessManagerId: z.string(),
+      businessManagerName: z.string(),
+    }),
+  ),
+});
+
 export const metaConnectionSchema = z.object({
   workspaceId: z.string().min(1),
   status: metaConnectionStatusSchema,
@@ -416,6 +436,12 @@ export const metaConnectionSchema = z.object({
   selectedAdAccountId: z.string().min(1).nullable(),
   selectedPixelId: z.string().min(1).nullable(),
   capiTokenConfigured: z.boolean().default(false),
+  /** Usuario do Facebook do ultimo login (nome, nunca o token). */
+  facebookUserName: z.string().min(1).nullish(),
+  /** data_access_expires_at do debug_token (90 dias de acesso aos dados). */
+  dataAccessExpiresAt: z.string().datetime().nullish(),
+  /** Resultado da revalidacao automatica depois do ultimo login. */
+  reconnectReport: metaReconnectReportSchema.nullish(),
 });
 
 export const metaCapiTokenInputSchema = z
@@ -522,6 +548,7 @@ export const metaReportingAccountSchema = z.object({
     .nullable()
     .default(null),
   syncError: z.string().min(1).nullable(),
+  syncErrorDetail: metaGraphErrorDetailSchema.nullish(),
 });
 
 export const metaReportingAccountInputSchema = z.object({
@@ -599,6 +626,12 @@ export const metaManualCredentialSchema = z.object({
   lastValidatedAt: z.string().datetime().nullable(),
   validationError: z.string().min(1).nullable(),
   rotatedAt: z.string().datetime().nullable(),
+  /** Usuario do Facebook dono do token (nome de /me, nunca o token). */
+  facebookUserName: z.string().min(1).nullish(),
+  /** data_access_expires_at do debug_token (so login pessoal tem). */
+  dataAccessExpiresAt: z.string().datetime().nullish(),
+  /** Resultado da revalidacao da ultima troca de token. */
+  reconnectReport: metaReconnectReportSchema.nullish(),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime(),
 });
@@ -626,6 +659,7 @@ export const metaManualBusinessConnectionSchema = z.object({
   activeReportingAccountCount: z.number().int().nonnegative().default(0),
   lastValidatedAt: z.string().datetime().nullable(),
   validationError: z.string().min(1).nullable(),
+  validationErrorDetail: metaGraphErrorDetailSchema.nullish(),
   lastSyncedAt: z.string().datetime().nullable(),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime(),
@@ -647,6 +681,8 @@ export const metaManualAssetDiscoverySchema = z.object({
   adAccounts: z.array(metaAdAccountAssetSchema),
   pixels: z.array(metaPixelAssetSchema),
   pages: z.array(metaPageAssetSchema),
+  /** Login com outro usuario do Facebook do que autorizou as BMs ja conectadas. */
+  loginWarning: z.string().min(1).nullish(),
 });
 
 export const metaManualDestinationInputSchema = z
@@ -691,9 +727,21 @@ export const metaManualConnectionTestResultSchema = z.object({
   credentialId: z.string().min(1),
   destinationId: z.string().min(1),
   reportingAccountCount: z.number().int().nonnegative(),
-  status: z.literal("active"),
+  /** Status da BM depois do teste (erro transitorio nao muda o status). */
+  status: metaBusinessConnectionStatusSchema,
+  /** ok: tudo validado; partial: so algumas contas sem acesso; transient: Meta instavel ou limite, nada mudou. */
+  outcome: z.enum(["ok", "partial", "transient"]).default("ok"),
   validatedAt: z.string().datetime(),
   message: z.string().min(1),
+  accountIssues: z
+    .array(
+      z.object({
+        adAccountId: z.string().min(1),
+        adAccountName: z.string().min(1),
+        message: z.string().min(1),
+      }),
+    )
+    .default([]),
 });
 
 export const metaManualAccountDestinationInputSchema = z
@@ -882,6 +930,7 @@ export type MetaConnectionStatusDto = z.infer<
   typeof metaConnectionStatusSchema
 >;
 export type MetaConnectionDto = z.infer<typeof metaConnectionSchema>;
+export type MetaReconnectReportDto = z.infer<typeof metaReconnectReportSchema>;
 export type MetaConnectionModeDto = z.infer<typeof metaConnectionModeSchema>;
 export type MetaConnectionCapabilitiesDto = z.infer<
   typeof metaConnectionCapabilitiesSchema

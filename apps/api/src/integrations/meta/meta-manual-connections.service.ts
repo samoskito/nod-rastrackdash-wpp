@@ -30,6 +30,12 @@ import type {
   MetaReportingAccountAdRoutingDto,
   MetaRouteSimulationDto,
 } from "@wpptrack/shared";
+import {
+  metaReconnectReportSchema,
+  parseMetaGraphErrorDetail,
+  type MetaGraphErrorDetailDto,
+  type MetaReconnectReportDto,
+} from "@wpptrack/shared";
 import { PrismaService } from "../../common/prisma/prisma.service";
 import { InboundWebhookChannelRoutesService } from "../../inbound-webhooks/inbound-webhook-channel-routes.service";
 import type { IntegrationEnv } from "../integration.types";
@@ -37,7 +43,20 @@ import { INTEGRATION_ENV } from "../integration.types";
 import { MetaAdDestinationRoutingService } from "./meta-ad-destination-routing.service";
 import { MetaAdapter } from "./meta.adapter";
 import { computeOrphanRoutes, simulateRouteChange } from "./meta-orphan-routes";
-import { clearMetaReportingSyncBlocks } from "./meta-reporting-sync-block";
+import {
+  MetaGraphError,
+  classifyMetaGraphError,
+  metaCredentialFatalScope,
+  metaGraphErrorDetail,
+  metaGraphFailureText,
+  sanitizedMetaGraphReason,
+} from "./meta-graph-error";
+import {
+  META_ERROR_DETAIL_CLEAR,
+  blockMetaReportingSync,
+  clearMetaReportingSyncBlocks,
+} from "./meta-reporting-sync-block";
+import { revalidateMetaBusinessConnectionsAfterLogin } from "./meta-relogin-revalidation";
 import { MetaTokenEncryptionService } from "./meta-token-encryption.service";
 
 type CredentialRecord = {
@@ -65,6 +84,10 @@ type CredentialRecord = {
   lastValidatedAt: Date | null;
   validationError: string | null;
   rotatedAt: Date | null;
+  facebookUserId?: string | null;
+  facebookUserName?: string | null;
+  dataAccessExpiresAt?: Date | null;
+  reconnectReport?: unknown;
   createdAt: Date;
   updatedAt: Date;
 };
@@ -89,6 +112,7 @@ type BusinessConnectionRecord = {
   defaultConversionDestinationId: string | null;
   lastValidatedAt: Date | null;
   validationError: string | null;
+  validationErrorDetail?: unknown;
   lastSyncedAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
@@ -131,6 +155,7 @@ type ReportingAccountRecord = {
   lastSyncSince: string | null;
   lastSyncUntil: string | null;
   syncError: string | null;
+  syncErrorDetail?: unknown;
 };
 
 @Injectable()
@@ -404,6 +429,7 @@ export class MetaManualConnectionsService {
     workspaceId: string,
     input: MetaManualCredentialInputDto,
     actorUserId?: string | null,
+    options: { socialLogin?: boolean } = {},
   ): Promise<MetaManualAssetDiscoveryDto> {
     this.requireManualEnabled();
     await this.assertLegacyPathAbsent(workspaceId);
@@ -415,6 +441,19 @@ export class MetaManualConnectionsService {
         this.adapter.listBusinesses({ accessToken }).catch(() => []),
       ]);
       this.assertRequiredScopes(profile.scopes);
+      // Best effort: who logged in and the 90-day data access window. The
+      // login is never blocked by these reads.
+      const dataAccess = await this.readDataAccessExpiry(accessToken);
+      const identityData = {
+        facebookUserId: profile.id,
+        facebookUserName: profile.name,
+        ...(dataAccess ? { dataAccessExpiresAt: dataAccess } : {}),
+      };
+      // Social login with another Facebook user than the one who authorized
+      // the BMs already connected: warn, never block.
+      const previousLogin = options.socialLogin
+        ? await this.findOtherLoginUser(workspaceId, profile.id)
+        : null;
 
       const now = new Date();
       const encrypted = this.encryption.encrypt(accessToken);
@@ -445,6 +484,7 @@ export class MetaManualConnectionsService {
           status,
           lastValidatedAt: now,
           validationError: null,
+          ...identityData,
           createdByUserId: actorUserId ?? null,
         },
         update: {
@@ -459,6 +499,7 @@ export class MetaManualConnectionsService {
           status,
           lastValidatedAt: now,
           validationError: null,
+          ...identityData,
         },
       })) as CredentialRecord;
 
@@ -476,6 +517,7 @@ export class MetaManualConnectionsService {
           identityId: profile.id,
           accessibleBusinesses: businesses.length,
           scopes: profile.scopes,
+          changedUser: Boolean(previousLogin),
         },
       });
 
@@ -486,6 +528,9 @@ export class MetaManualConnectionsService {
         adAccounts: [],
         pixels: [],
         pages: [],
+        loginWarning: previousLogin
+          ? `Você entrou como ${profile.name}, mas as BMs já conectadas foram autorizadas por ${previousLogin}. ${profile.name} só leva as contas a que tem acesso. Para manter tudo como está, entre com ${previousLogin}.`
+          : null,
       };
     } catch (error) {
       throw this.publicBadRequest(
@@ -886,95 +931,175 @@ export class MetaManualConnectionsService {
       credentialId,
     );
     const accessToken = input.accessToken.trim();
+    let profile: { id: string; name: string; scopes: string[] };
 
+    // Only the token itself can refuse the swap (dead, wrong scopes). Accounts
+    // it cannot read are marked one by one below: the login is never blocked.
     try {
-      const profile = await this.adapter.getTokenProfile({ accessToken });
+      profile = await this.adapter.getTokenProfile({ accessToken });
       this.assertRequiredScopes(profile.scopes);
-      const connections = await this.prisma.metaBusinessConnection.findMany({
-        where: { workspaceId, credentialId },
-        include: {
-          defaultConversionDestination: true,
-          reportingAccounts: true,
-        },
-      });
+    } catch (error) {
+      throw this.publicBadRequest(
+        error,
+        "Não foi possível validar o novo token na Meta",
+      );
+    }
 
-      for (const connection of connections) {
+    const dataAccess = await this.readDataAccessExpiry(accessToken);
+    const encrypted = this.encryption.encrypt(accessToken);
+    const fingerprint = this.encryption.fingerprint(accessToken);
+    const now = new Date();
+
+    await this.prisma.metaCredential.update({
+      where: { id: credential.id },
+      data: {
+        encryptedAccessToken: encrypted.encryptedAccessToken,
+        tokenIv: encrypted.tokenIv,
+        tokenTag: encrypted.tokenTag,
+        encryptionKeyVersion: this.encryption.currentKeyVersion,
+        fingerprint,
+        tokenLast4: this.encryption.tokenLast4(accessToken),
+        scopes: profile.scopes,
+        status: "active",
+        lastValidatedAt: now,
+        validationError: null,
+        rotatedAt: now,
+        facebookUserId: profile.id,
+        facebookUserName: profile.name,
+        ...(dataAccess ? { dataAccessExpiresAt: dataAccess } : {}),
+      },
+    });
+
+    // The new token answered: lift the reporting-only breaker, then mark
+    // only what it cannot read (revalidation below).
+    await clearMetaReportingSyncBlocks(this.prisma, {
+      workspaceId,
+      businessConnection: { is: { credentialId: credential.id } },
+    });
+
+    const revalidation = await revalidateMetaBusinessConnectionsAfterLogin(
+      { prisma: this.prisma, adapter: this.adapter, logger: this.logger },
+      {
+        workspaceId,
+        credentialId: credential.id,
+        accessToken,
+        userName: profile.name,
+        now,
+      },
+    );
+
+    if (revalidation.checked) {
+      await this.reactivateBusinessesWithoutAccounts(
+        workspaceId,
+        credential.id,
+        accessToken,
+        now,
+      );
+    }
+
+    const report: MetaReconnectReportDto = {
+      at: now.toISOString(),
+      previousUserName: credential.facebookUserName ?? null,
+      userName: profile.name,
+      changedUser: Boolean(
+        credential.facebookUserId && credential.facebookUserId !== profile.id,
+      ),
+      ...revalidation,
+    };
+
+    await this.prisma.metaCredential.update({
+      where: { id: credential.id },
+      data: { reconnectReport: report as Prisma.InputJsonValue },
+    });
+    await this.recordAudit({
+      workspaceId,
+      actorUserId: actorUserId ?? null,
+      action: "meta.manual.credential_rotated",
+      targetType: "MetaCredential",
+      targetId: credential.id,
+      resultStatus:
+        report.lostAccounts.length > 0 || !report.checked
+          ? "partial"
+          : "success",
+      afterSummary: {
+        fingerprint: fingerprint.slice(0, 12),
+        tokenLast4: this.encryption.tokenLast4(accessToken),
+        changedUser: report.changedUser,
+        revalidated: report.checked,
+        lostAccounts: report.lostAccounts.length,
+        lostBusinesses: report.lostBusinesses.length,
+      },
+    });
+
+    return this.listConfiguration(workspaceId);
+  }
+
+  /**
+   * BMs with no active reporting account (CAPI destination only) are not
+   * covered by the per-account revalidation: they go back to active when the
+   * new token still reads the BM, as the token swap always did.
+   */
+  private async reactivateBusinessesWithoutAccounts(
+    workspaceId: string,
+    credentialId: string,
+    accessToken: string,
+    now: Date,
+  ): Promise<void> {
+    const connections = await this.prisma.metaBusinessConnection.findMany({
+      where: {
+        workspaceId,
+        credentialId,
+        status: { notIn: ["active", "paused"] },
+        reportingAccounts: { none: { active: true } },
+      },
+      select: { id: true, businessManagerId: true },
+    });
+
+    for (const connection of connections) {
+      try {
         await this.adapter.getBusiness({
           accessToken,
           businessId: connection.businessManagerId,
         });
-
-        for (const account of connection.reportingAccounts) {
-          await this.adapter.getAdAccount({
-            accessToken,
-            adAccountId: account.adAccountId,
-            businessId: connection.businessManagerId,
-          });
-        }
-
-        if (connection.defaultConversionDestination) {
-          await this.validateDestinationAccess(
-            accessToken,
-            connection.defaultConversionDestination,
-          );
-        }
+      } catch {
+        continue;
       }
 
-      const encrypted = this.encryption.encrypt(accessToken);
-      const fingerprint = this.encryption.fingerprint(accessToken);
-      const now = new Date();
-
-      await this.prisma.$transaction([
-        this.prisma.metaCredential.update({
-          where: { id: credential.id },
-          data: {
-            encryptedAccessToken: encrypted.encryptedAccessToken,
-            tokenIv: encrypted.tokenIv,
-            tokenTag: encrypted.tokenTag,
-            encryptionKeyVersion: this.encryption.currentKeyVersion,
-            fingerprint,
-            tokenLast4: this.encryption.tokenLast4(accessToken),
-            scopes: profile.scopes,
-            status: "active",
-            lastValidatedAt: now,
-            validationError: null,
-            rotatedAt: now,
-          },
-        }),
-        this.prisma.metaBusinessConnection.updateMany({
-          where: { workspaceId, credentialId },
-          data: {
-            status: "active",
-            lastValidatedAt: now,
-            validationError: null,
-          },
-        }),
-      ]);
-
-      await clearMetaReportingSyncBlocks(this.prisma, {
-        workspaceId,
-        businessConnection: { is: { credentialId: credential.id } },
-      });
-      await this.recordAudit({
-        workspaceId,
-        actorUserId: actorUserId ?? null,
-        action: "meta.manual.credential_rotated",
-        targetType: "MetaCredential",
-        targetId: credential.id,
-        resultStatus: "success",
-        afterSummary: {
-          fingerprint: fingerprint.slice(0, 12),
-          tokenLast4: this.encryption.tokenLast4(accessToken),
-          affectedConnections: connections.length,
+      await this.prisma.metaBusinessConnection.updateMany({
+        where: { id: connection.id, workspaceId },
+        data: {
+          status: "active",
+          lastValidatedAt: now,
+          validationError: null,
+          validationErrorDetail: META_ERROR_DETAIL_CLEAR,
         },
       });
+    }
+  }
 
-      return this.listConfiguration(workspaceId);
-    } catch (error) {
-      throw this.publicBadRequest(
-        error,
-        "O novo token não acessa toda a estrutura desta conexão",
-      );
+  /**
+   * Name of the Facebook user behind the BMs already connected, when it is
+   * not the one logging in now. null when it is the same user or unknown.
+   */
+  private async findOtherLoginUser(
+    workspaceId: string,
+    facebookUserId: string,
+  ): Promise<string | null> {
+    try {
+      const other = await this.prisma.metaCredential.findFirst({
+        where: {
+          workspaceId,
+          facebookUserId: { not: null },
+          NOT: { facebookUserId },
+          businessConnections: { some: {} },
+        },
+        orderBy: { updatedAt: "desc" },
+        select: { facebookUserName: true },
+      });
+
+      return other?.facebookUserName ?? null;
+    } catch {
+      return null;
     }
   }
 
@@ -1179,85 +1304,172 @@ export class MetaManualConnectionsService {
       connection.credential as CredentialRecord,
     );
 
-    try {
-      await this.adapter.getBusiness({
-        accessToken,
-        businessId: connection.businessManagerId,
-      });
+    const now = new Date();
+    const destination = connection.defaultConversionDestination;
+    const accountIssues: Array<{
+      id: string;
+      adAccountId: string;
+      adAccountName: string;
+      detail: MetaGraphErrorDetailDto | null;
+      message: string;
+    }> = [];
+    const warnings: string[] = [];
+    let transient: unknown = null;
+    let deadToken: unknown = null;
+    let tokenConfirmedAlive = false;
 
-      for (const account of connection.reportingAccounts) {
-        await this.adapter.getAdAccount({
-          accessToken,
-          adAccountId: account.adAccountId,
-          businessId: connection.businessManagerId,
-        });
+    // 190/102 only count as a dead token after a cheap /me confirms it.
+    const isDeadToken = async (error: unknown): Promise<boolean> => {
+      if (metaCredentialFatalScope(error) !== "credential") {
+        return false;
       }
 
-      await this.validateDestinationAccess(
-        accessToken,
-        connection.defaultConversionDestination,
-      );
-      const now = new Date();
+      if (tokenConfirmedAlive) {
+        return false;
+      }
 
-      await this.prisma.$transaction([
-        this.prisma.metaBusinessConnection.updateMany({
-          where: { id: connection.id, workspaceId },
-          data: {
-            status: "active",
-            lastValidatedAt: now,
-            validationError: null,
-          },
-        }),
-        this.prisma.metaCredential.updateMany({
-          where: {
-            id: connection.credentialId,
-            workspaceId,
-            source,
-          },
-          data: {
-            status: "active",
-            lastValidatedAt: now,
-            validationError: null,
-          },
-        }),
-      ]);
-      // The token answered: lift the reporting-only breaker for its accounts.
-      await clearMetaReportingSyncBlocks(this.prisma, {
-        workspaceId,
-        businessConnection: { is: { credentialId: connection.credentialId } },
-      });
+      try {
+        await this.adapter.probeAccessToken({ accessToken });
+        tokenConfirmedAlive = true;
+        return false;
+      } catch (probeError) {
+        return metaCredentialFatalScope(probeError) === "credential";
+      }
+    };
+    const isTransient = (error: unknown) => {
+      const kind = classifyMetaGraphError(error);
+
+      return kind === "rate_limited" || kind === "transient";
+    };
+    const isAccountPermission = (error: unknown) =>
+      metaCredentialFatalScope(error) !== null ||
+      (error instanceof MetaGraphError &&
+        error.details.code === 100 &&
+        error.details.subcode === 33);
+
+    const steps: Array<{
+      kind: "business" | "account" | "destination";
+      account?: (typeof connection.reportingAccounts)[number];
+      run: () => Promise<unknown>;
+    }> = [
+      {
+        kind: "business",
+        run: () =>
+          this.adapter.getBusiness({
+            accessToken,
+            businessId: connection.businessManagerId,
+          }),
+      },
+      ...connection.reportingAccounts.map((account) => ({
+        kind: "account" as const,
+        account,
+        run: () =>
+          this.adapter.getAdAccount({
+            accessToken,
+            adAccountId: account.adAccountId,
+            businessId: connection.businessManagerId,
+          }),
+      })),
+      {
+        kind: "destination",
+        run: () => this.validateDestinationAccess(accessToken, destination),
+      },
+    ];
+
+    for (const step of steps) {
+      try {
+        await step.run();
+      } catch (error) {
+        if (isTransient(error)) {
+          // Meta limit or instability: nothing is changed.
+          transient = error;
+          break;
+        }
+
+        if (await isDeadToken(error)) {
+          deadToken = error;
+          break;
+        }
+
+        const detail = metaGraphErrorDetail(error, {
+          now,
+          ...(metaCredentialFatalScope(error) === "credential"
+            ? { kind: "account" as const }
+            : {}),
+        });
+        const text = metaGraphFailureText(
+          detail,
+          error instanceof Error ? error.message : "A Meta recusou a validacao",
+        );
+
+        if (step.kind === "account" && step.account) {
+          if (isAccountPermission(error)) {
+            accountIssues.push({
+              id: step.account.id,
+              adAccountId: step.account.adAccountId,
+              adAccountName: step.account.adAccountName,
+              detail,
+              message: text,
+            });
+          } else {
+            warnings.push(`Conta ${step.account.adAccountName}: ${text}`);
+          }
+        } else if (step.kind === "destination") {
+          warnings.push(`Pixel/Página do destino padrão: ${text}`);
+        } else {
+          warnings.push(`BM: ${text}`);
+        }
+      }
+    }
+
+    if (transient) {
       await this.recordAudit({
         workspaceId,
         actorUserId: actorUserId ?? null,
         action: `meta.${source}.business_connection_tested`,
         targetType: "MetaBusinessConnection",
         targetId: connection.id,
-        resultStatus: "success",
+        resultStatus: "unchanged",
         afterSummary: {
-          credentialId: connection.credentialId,
-          destinationId: connection.defaultConversionDestination.id,
-          reportingAccountCount: connection.reportingAccounts.length,
+          reason: sanitizedMetaGraphReason(transient),
         },
       });
 
       return {
         connectionId: connection.id,
         credentialId: connection.credentialId,
-        destinationId: connection.defaultConversionDestination.id,
+        destinationId: destination.id,
         reportingAccountCount: connection.reportingAccounts.length,
-        status: "active",
+        status: connection.status,
+        outcome: "transient",
         validatedAt: now.toISOString(),
-        message: "Token, BM, contas e destino validados com sucesso",
+        message:
+          classifyMetaGraphError(transient) === "rate_limited"
+            ? "A Meta pediu uma pausa por excesso de consultas. Nada foi alterado; teste de novo em alguns minutos."
+            : "A Meta ficou instável durante o teste. Nada foi alterado; teste de novo em alguns minutos.",
+        accountIssues: [],
       };
-    } catch (error) {
-      const now = new Date();
+    }
+
+    if (deadToken) {
+      const detail = metaGraphErrorDetail(deadToken, {
+        now,
+        kind: "credential",
+      });
+      const text = metaGraphFailureText(
+        detail,
+        "A Meta recusou a validacao desta conexao",
+      );
 
       await this.prisma.metaBusinessConnection.updateMany({
         where: { id: connection.id, workspaceId },
         data: {
           status: "validation_required",
           lastValidatedAt: now,
-          validationError: "A Meta recusou a validação desta conexão",
+          validationError: text,
+          ...(detail
+            ? { validationErrorDetail: detail as Prisma.InputJsonValue }
+            : {}),
         },
       });
       await this.recordAudit({
@@ -1269,14 +1481,129 @@ export class MetaManualConnectionsService {
         resultStatus: "failed",
         afterSummary: {
           reportingAccountCount: connection.reportingAccounts.length,
-          reason: "meta_validation_failed",
+          reason: sanitizedMetaGraphReason(deadToken),
         },
       });
 
-      throw this.publicBadRequest(
-        error,
-        "A Meta recusou a validação desta conexão",
+      throw new BadRequestException(text);
+    }
+
+    const dataAccess = await this.readDataAccessExpiry(accessToken);
+
+    await this.prisma.$transaction([
+      this.prisma.metaBusinessConnection.updateMany({
+        where: { id: connection.id, workspaceId },
+        data: {
+          status: "active",
+          lastValidatedAt: now,
+          validationError: null,
+          validationErrorDetail: META_ERROR_DETAIL_CLEAR,
+        },
+      }),
+      this.prisma.metaCredential.updateMany({
+        where: {
+          id: connection.credentialId,
+          workspaceId,
+          source,
+        },
+        data: {
+          status: "active",
+          lastValidatedAt: now,
+          validationError: null,
+          ...(dataAccess ? { dataAccessExpiresAt: dataAccess } : {}),
+        },
+      }),
+    ]);
+
+    if (dataAccess && source === "oauth") {
+      await this.prisma.metaIntegration.updateMany({
+        where: { workspaceId },
+        data: { dataAccessExpiresAt: dataAccess },
+      });
+    }
+
+    // The token answered: lift the reporting-only breaker for its accounts,
+    // then mark only the accounts this token cannot read.
+    await clearMetaReportingSyncBlocks(this.prisma, {
+      workspaceId,
+      businessConnection: { is: { credentialId: connection.credentialId } },
+    });
+
+    for (const issue of accountIssues) {
+      await blockMetaReportingSync(
+        this.prisma,
+        { id: issue.id, workspaceId },
+        {
+          reason: "test_account_permission",
+          message: issue.message,
+          now,
+          detail: issue.detail,
+        },
       );
+    }
+
+    const outcome =
+      accountIssues.length > 0 || warnings.length > 0 ? "partial" : "ok";
+
+    await this.recordAudit({
+      workspaceId,
+      actorUserId: actorUserId ?? null,
+      action: `meta.${source}.business_connection_tested`,
+      targetType: "MetaBusinessConnection",
+      targetId: connection.id,
+      resultStatus: outcome === "ok" ? "success" : "partial",
+      afterSummary: {
+        credentialId: connection.credentialId,
+        destinationId: destination.id,
+        reportingAccountCount: connection.reportingAccounts.length,
+        accountsWithoutPermission: accountIssues.length,
+        warnings: warnings.length,
+      },
+    });
+
+    const message =
+      outcome === "ok"
+        ? "Token, BM, contas e destino validados com sucesso"
+        : [
+            "Conexão válida.",
+            accountIssues.length > 0
+              ? `Sem permissão em ${accountIssues.length} conta(s): ${accountIssues
+                  .slice(0, 3)
+                  .map((issue) => issue.adAccountName)
+                  .join(", ")}${accountIssues.length > 3 ? "..." : ""}.`
+              : null,
+            ...warnings.slice(0, 2),
+          ]
+            .filter(Boolean)
+            .join(" ");
+
+    return {
+      connectionId: connection.id,
+      credentialId: connection.credentialId,
+      destinationId: destination.id,
+      reportingAccountCount: connection.reportingAccounts.length,
+      status: "active",
+      outcome,
+      validatedAt: now.toISOString(),
+      message,
+      accountIssues: accountIssues.map((issue) => ({
+        adAccountId: issue.adAccountId,
+        adAccountName: issue.adAccountName,
+        message: issue.message,
+      })),
+    };
+  }
+
+  /** debug_token data_access_expires_at; best effort, never throws. */
+  private async readDataAccessExpiry(
+    accessToken: string,
+  ): Promise<Date | null> {
+    try {
+      const debug = await this.adapter.debugAccessToken({ accessToken });
+
+      return debug?.dataAccessExpiresAt ?? null;
+    } catch {
+      return null;
     }
   }
 
@@ -2055,6 +2382,12 @@ export class MetaManualConnectionsService {
       lastValidatedAt: record.lastValidatedAt?.toISOString() ?? null,
       validationError: record.validationError,
       rotatedAt: record.rotatedAt?.toISOString() ?? null,
+      facebookUserName: record.facebookUserName ?? null,
+      dataAccessExpiresAt: record.dataAccessExpiresAt?.toISOString() ?? null,
+      reconnectReport: record.reconnectReport
+        ? (metaReconnectReportSchema.safeParse(record.reconnectReport).data ??
+          null)
+        : null,
       createdAt: record.createdAt.toISOString(),
       updatedAt: record.updatedAt.toISOString(),
     };
@@ -2081,6 +2414,9 @@ export class MetaManualConnectionsService {
         0,
       lastValidatedAt: record.lastValidatedAt?.toISOString() ?? null,
       validationError: record.validationError,
+      validationErrorDetail: record.validationError
+        ? parseMetaGraphErrorDetail(record.validationErrorDetail)
+        : null,
       lastSyncedAt: record.lastSyncedAt?.toISOString() ?? null,
       createdAt: record.createdAt.toISOString(),
       updatedAt: record.updatedAt.toISOString(),
@@ -2125,6 +2461,9 @@ export class MetaManualConnectionsService {
       lastSyncSince: record.lastSyncSince,
       lastSyncUntil: record.lastSyncUntil,
       syncError: record.syncError,
+      syncErrorDetail: record.syncError
+        ? parseMetaGraphErrorDetail(record.syncErrorDetail)
+        : null,
     };
   }
 

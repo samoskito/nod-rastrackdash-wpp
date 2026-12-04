@@ -4,6 +4,7 @@ import {
   whatsappConnectionProviderSchema,
   whatsappConnectionStatusSchema,
 } from "./integrations";
+import { metaGraphErrorDetailSchema } from "../meta-graph-errors";
 
 export const diagnosticSources = [
   "kommo",
@@ -312,7 +313,15 @@ export const diagnosticIntegrationLogSchema = z.object({
   campaignId: z.string().nullable(),
   adSetId: z.string().nullable(),
   adId: z.string().nullable(),
-  jobId: z.string().nullable()
+  jobId: z.string().nullable(),
+  /** Erros reais da Meta por conta (sincronizacao de relatorios). */
+  metaErrors: z
+    .array(
+      metaGraphErrorDetailSchema.extend({
+        adAccountId: z.string().nullable()
+      })
+    )
+    .optional()
 });
 
 export const diagnosticIntegrationLogListQuerySchema = z.object({

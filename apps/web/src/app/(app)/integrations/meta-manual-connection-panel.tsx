@@ -39,6 +39,12 @@ import type {
   MetaPalmupPairing,
 } from "./meta-manual-actions";
 import { orphanRouteWarnings } from "./meta-orphan-route-text";
+import {
+  MetaGraphErrorNotice,
+  formatMetaErrorTime,
+  metaGraphErrorLabel,
+} from "./meta-graph-error-notice";
+import { MetaLoginNotices } from "./meta-login-notices";
 
 type SetupMode = "quick" | "advanced";
 type DestinationMode = "discovered" | "direct" | "existing";
@@ -420,7 +426,7 @@ export function MetaManualConnectionPanel({
   const [ownerBusinessManagerId, setOwnerBusinessManagerId] = useState("");
   const [pendingAction, setPendingAction] = useState<string | null>(null);
   const [notice, setNotice] = useState<{
-    tone: "success" | "error";
+    tone: "success" | "warn" | "error";
     message: string;
   } | null>(null);
   const [palmupPairing, setPalmupPairing] =
@@ -513,6 +519,15 @@ export function MetaManualConnectionPanel({
     completePalmupConnectAction,
   );
   const palmupReady = palmupVisible && !palmupUnconfigured;
+  // Usuário do Facebook que autorizou as BMs já conectadas (aviso antes do login).
+  const connectedLoginUser =
+    configuration?.credentials.find(
+      (credential) =>
+        credential.facebookUserName &&
+        configuration.businessConnections.some(
+          (connection) => connection.credentialId === credential.id,
+        ),
+    )?.facebookUserName ?? null;
 
   if (!capabilities.manualEnabled && !oauthMode) {
     return null;
@@ -913,7 +928,7 @@ export function MetaManualConnectionPanel({
 
     if (
       !window.confirm(
-        "Substituir o token desta credencial? A troca so será aplicada se toda a estrutura continuar acessível.",
+        "Substituir o token desta credencial? Use o mesmo usuário do Facebook: as contas que o novo token não acessar ficam marcadas como sem acesso, as demais continuam funcionando.",
       )
     ) {
       return;
@@ -1058,8 +1073,23 @@ export function MetaManualConnectionPanel({
   }
 
   function showResult(result: MetaManualActionResult) {
+    const outcome = result.testResult?.outcome;
+    const loginWarning = result.ok ? result.discovery?.loginWarning : null;
+
+    if (loginWarning) {
+      // Login com outro usuário do Facebook: avisa, nunca bloqueia.
+      setNotice({ tone: "warn", message: `${result.message} ${loginWarning}` });
+      return;
+    }
+
     setNotice({
-      tone: result.ok ? "success" : "error",
+      // Meta limit/instability or accounts without permission: a warning,
+      // the BM itself is fine.
+      tone: !result.ok
+        ? "error"
+        : outcome === "transient" || outcome === "partial"
+          ? "warn"
+          : "success",
       message: result.message,
     });
   }
@@ -1194,10 +1224,23 @@ export function MetaManualConnectionPanel({
             ? "Preparando..."
             : "Conectar Meta (PalmUP)"}
         </button>
-        <p className="action-note">
-          Entre com o Facebook pelo app da PalmUP, sem criar um app Meta
-          próprio. Prefere token permanente? Cole abaixo.
-        </p>
+        {connectedLoginUser ? (
+          <p className="action-note">
+            Conectado como{" "}
+            <strong>
+              <PresentationMask placeholder="usuário oculto">
+                {connectedLoginUser}
+              </PresentationMask>
+            </strong>
+            . Para reconectar, entre com esse mesmo usuário do Facebook: outro
+            usuário só leva as contas que ele acessa.
+          </p>
+        ) : (
+          <p className="action-note">
+            Entre com o Facebook pelo app da PalmUP, sem criar um app Meta
+            próprio. Prefere token permanente? Cole abaixo.
+          </p>
+        )}
       </div>
     );
   }
@@ -1251,10 +1294,14 @@ export function MetaManualConnectionPanel({
             </div>
           ) : null}
         </div>
-        {configuration?.businessConnections.map((connection) => {
+        {configuration?.businessConnections.map((connection, index) => {
           const credential = configuration.credentials.find(
             (item) => item.id === connection.credentialId,
           );
+          const firstCardOfCredential =
+            configuration.businessConnections.findIndex(
+              (item) => item.credentialId === connection.credentialId,
+            ) === index;
           const destination = configuration.destinations.find(
             (item) => item.id === connection.defaultConversionDestinationId,
           );
@@ -1374,6 +1421,19 @@ export function MetaManualConnectionPanel({
                   </div>
                 ) : null}
               </div>
+              {connection.status !== "active" && connection.validationError ? (
+                <MetaGraphErrorNotice
+                  className="meta-connection-error"
+                  detail={connection.validationErrorDetail}
+                  fallbackText={connection.validationError}
+                  message={
+                    !connection.validationErrorDetail ||
+                    connection.validationErrorDetail.kind === "no_access"
+                      ? connection.validationError
+                      : null
+                  }
+                />
+              ) : null}
               <div className="meta-connection-facts">
                 <span>
                   <small>Credencial</small>
@@ -1410,7 +1470,20 @@ export function MetaManualConnectionPanel({
                     {connection.reportingAccountCount} ativas
                   </strong>
                 </span>
+                {credential?.facebookUserName ? (
+                  <span>
+                    <small>Conectado como</small>
+                    <strong>
+                      <PresentationMask placeholder="usuário oculto">
+                        {credential.facebookUserName}
+                      </PresentationMask>
+                    </strong>
+                  </span>
+                ) : null}
               </div>
+              {firstCardOfCredential ? (
+                <MetaLoginNotices connection={credential ?? null} />
+              ) : null}
 
               {!oauthMode && rotatingCredentialId === credential?.id ? (
                 <form
@@ -1579,11 +1652,34 @@ export function MetaManualConnectionPanel({
                           </span>
                           <span className="meta-account-routing-health">
                             <small>Sincronização</small>
-                            <span className="event-chip">
-                              {syncStatusLabel(account.syncStatus)}
+                            <span
+                              className={`event-chip${account.syncError ? " warn" : ""}`}
+                            >
+                              {account.syncError
+                                ? metaGraphErrorLabel(
+                                    account.syncErrorDetail,
+                                    syncStatusLabel(account.syncStatus),
+                                  )
+                                : syncStatusLabel(account.syncStatus)}
                             </span>
-                            <small>{accountSyncDetail(account)}</small>
+                            {account.syncError ? (
+                              account.syncErrorDetail ? (
+                                <small>
+                                  {formatMetaErrorTime(
+                                    account.syncErrorDetail.occurredAt,
+                                  )}
+                                </small>
+                              ) : null
+                            ) : (
+                              <small>{accountSyncDetail(account)}</small>
+                            )}
                           </span>
+                          {account.syncError ? (
+                            <MetaGraphErrorNotice
+                              detail={account.syncErrorDetail}
+                              fallbackText={account.syncError}
+                            />
+                          ) : null}
                           <div className="meta-account-destination-summary">
                             <span className="meta-account-destination-summary-head">
                               <small>Rotas automáticas por Página</small>

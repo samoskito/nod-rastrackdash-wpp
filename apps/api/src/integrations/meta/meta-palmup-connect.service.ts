@@ -108,7 +108,9 @@ export class MetaPalmupConnectService {
     if (!input.success) throw new BadGatewayException(BROKER_FAILURE_MESSAGE);
 
     // Keep the existing Meta permission validation, encryption, audit and safe DTO.
-    return this.manual.createCredential(workspaceId, input.data, actorUserId);
+    return this.manual.createCredential(workspaceId, input.data, actorUserId, {
+      socialLogin: true,
+    });
   }
 
   private requireBrokerOrigin(): string {

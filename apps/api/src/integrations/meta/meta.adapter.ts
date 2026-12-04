@@ -22,6 +22,7 @@ import {
   isMetaFieldFallbackEligible,
   isMetaRateLimitError,
   metaGraphErrorFromPayload,
+  metaGraphStepFromEndpoint,
 } from "./meta-graph-error";
 import { MetaGraphUsageMonitor } from "./meta-graph-usage";
 
@@ -654,6 +655,83 @@ export class MetaAdapter implements IntegrationAdapter {
     await this.getGraphPages<unknown>(
       `https://graph.facebook.com/${this.getGraphApiVersion()}/me?${params.toString()}`,
       "/me",
+    );
+  }
+
+  /**
+   * GET /debug_token with the server app token (META_APP_ID|META_APP_SECRET,
+   * already configured). Gives the Facebook user, the token expiry and
+   * data_access_expires_at (90-day data access window). null when the app
+   * credentials are not configured. Never logs the URL or the token.
+   */
+  async debugAccessToken(input: { accessToken: string }): Promise<{
+    userId: string | null;
+    isValid: boolean;
+    expiresAt: Date | null;
+    dataAccessExpiresAt: Date | null;
+  } | null> {
+    if (!this.env.META_APP_ID || !this.env.META_APP_SECRET) {
+      return null;
+    }
+
+    const params = new URLSearchParams({ input_token: input.accessToken });
+    const response = await this.fetchImpl(
+      `https://graph.facebook.com/${this.getGraphApiVersion()}/debug_token?${params.toString()}`,
+      {
+        method: "GET",
+        headers: {
+          Authorization: `Bearer ${this.env.META_APP_ID}|${this.env.META_APP_SECRET}`,
+        },
+        redirect: "error",
+        signal: AbortSignal.timeout(10_000),
+      },
+    );
+    this.observeGraphUsage(response);
+    const payload = (await response.json().catch(() => ({}))) as Record<
+      string,
+      unknown
+    >;
+
+    if (!response.ok) {
+      throw metaGraphErrorFromPayload(
+        payload,
+        response.status,
+        `Meta Graph HTTP ${response.status}`,
+        { endpoint: "/debug_token", step: "token" },
+      );
+    }
+
+    const data = this.asRecord(payload.data);
+    const epoch = (value: unknown) => {
+      const seconds = typeof value === "number" ? value : Number(value);
+
+      return Number.isFinite(seconds) && seconds > 0
+        ? new Date(seconds * 1000)
+        : null;
+    };
+
+    return {
+      userId: this.asString(data?.user_id),
+      isValid: data?.is_valid === true,
+      expiresAt: epoch(data?.expires_at),
+      dataAccessExpiresAt: epoch(data?.data_access_expires_at),
+    };
+  }
+
+  /** Ids (act_...) of every ad account the token's user can read. */
+  async listAccessibleAdAccountIds(input: {
+    accessToken: string;
+  }): Promise<Set<string>> {
+    const accounts = await this.getGraphList<{ id?: unknown }>(
+      "/me/adaccounts",
+      "id",
+      input.accessToken,
+    );
+
+    return new Set(
+      accounts
+        .map((account) => this.asString(account.id))
+        .filter((id): id is string => Boolean(id)),
     );
   }
 
@@ -1797,6 +1875,7 @@ export class MetaAdapter implements IntegrationAdapter {
         payload,
         response.status,
         `Meta Graph HTTP ${response.status}`,
+        { endpoint: `/${input.adAccountId}/insights`, step: "report_run" },
       );
     }
 
@@ -1836,6 +1915,7 @@ export class MetaAdapter implements IntegrationAdapter {
           status,
           statusResponse.status,
           `Meta Graph HTTP ${statusResponse.status}`,
+          { endpoint: `/${reportRunId}`, step: "report_run" },
         );
       }
 
@@ -1895,9 +1975,12 @@ export class MetaAdapter implements IntegrationAdapter {
       .catch(() => ({}))) as MetaGraphObjectResponse;
 
     if (!response.ok) {
-      throw new Error(
-        this.asString(payload.error?.message) ??
-          `Meta Graph HTTP ${response.status}`,
+      // Same message as before, now with code/subcode/fbtrace_id/step.
+      throw metaGraphErrorFromPayload(
+        payload,
+        response.status,
+        `Meta Graph HTTP ${response.status}`,
+        { endpoint: path },
       );
     }
 
@@ -2589,6 +2672,12 @@ export class MetaAdapter implements IntegrationAdapter {
             payload,
             response.status,
             `Meta Graph HTTP ${response.status}`,
+            {
+              endpoint: nextUrl,
+              step:
+                metaGraphStepFromEndpoint(operation) ??
+                metaGraphStepFromEndpoint(nextUrl),
+            },
           );
         }
 

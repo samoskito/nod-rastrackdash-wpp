@@ -1270,7 +1270,13 @@ describe("meta reporting sync circuit breaker (reporting-only)", () => {
         reportingSyncBlockedAt: expect.any(Date),
         reportingSyncBlockReason: "meta_graph code=190 subcode=460 http=400",
         syncStatus: "error",
-        syncError: META_RECONNECT_MESSAGE,
+        // Subcode 460 = password changed: the real reason, not a generic text.
+        syncError: expect.stringContaining("A senha do Facebook foi trocada"),
+        syncErrorDetail: expect.objectContaining({
+          kind: "credential",
+          code: 190,
+          subcode: 460,
+        }),
       },
     });
     expect(mocks.blockUpdateMany).toHaveBeenCalledWith({
@@ -1281,7 +1287,7 @@ describe("meta reporting sync circuit breaker (reporting-only)", () => {
       },
       data: expect.objectContaining({
         reportingSyncBlockedAt: expect.any(Date),
-        syncError: META_RECONNECT_MESSAGE,
+        syncError: expect.stringContaining("A senha do Facebook foi trocada"),
       }),
     });
     expectRoutingStateUntouched(prisma as never, mocks);
@@ -1367,7 +1373,10 @@ describe("meta reporting sync circuit breaker (reporting-only)", () => {
         workspaceId: "workspace_1",
         reportingSyncBlockedAt: null,
       },
-      data: expect.objectContaining({ syncError: META_PERMISSION_MESSAGE }),
+      data: expect.objectContaining({
+        syncError: expect.stringContaining("não tem permissão"),
+        syncErrorDetail: expect.objectContaining({ kind: "account", code: 200 }),
+      }),
     });
     expectRoutingStateUntouched(prisma as never, mocks);
   });
@@ -1396,9 +1405,94 @@ describe("meta reporting sync circuit breaker (reporting-only)", () => {
         businessConnection: { is: { credentialId: "credential_1" } },
         reportingSyncBlockedAt: null,
       },
-      data: expect.objectContaining({ syncError: META_RECONNECT_MESSAGE }),
+      data: expect.objectContaining({
+        syncError: expect.stringContaining("A senha do Facebook foi trocada"),
+      }),
     });
     expectRoutingStateUntouched(prisma as never, mocks);
+  });
+
+  // Porte do SaaS #342: erro real da Meta guardado na conta e no IntegrationLog.
+  it("persists the real Meta error (code, subcode, fbtrace_id, step) in the account and the IntegrationLog", async () => {
+    const { service, prisma, metaAdapter, db } = createHarness();
+    withBreakerMocks(prisma as never, metaAdapter as never, () =>
+      Promise.resolve(),
+    );
+    prisma.metaReportingAccount.findMany.mockResolvedValue(twoLegacyAccounts());
+    metaAdapter.listCampaigns.mockImplementation(async (input) => {
+      if (input?.adAccountId === "act_2") {
+        throw metaGraphErrorFromPayload(
+          {
+            error: {
+              message: "Invalid parameter",
+              type: "OAuthException",
+              code: 100,
+              error_subcode: 1487534,
+              error_user_title: "Campo inválido",
+              error_user_msg: "O campo pedido não existe nesta conta.",
+              fbtrace_id: "AxYz123_trace",
+            },
+          },
+          400,
+          "Meta Graph HTTP 400",
+          {
+            endpoint:
+              "https://graph.facebook.com/v21.0/act_2/insights?fields=spend&access_token=EAABsecretTokenValue123",
+          },
+        );
+      }
+
+      return [];
+    });
+    const accountUpdates = prisma.metaReportingAccount.update.mock as {
+      calls: Array<[{ where: { id: string }; data: Record<string, unknown> }]>;
+    };
+
+    const result = await service.syncWorkspaceMetaStructure({
+      workspaceId: "workspace_1",
+      since: "2026-07-01",
+      until: "2026-07-07",
+    });
+
+    expect(result).toMatchObject({ accountsSynced: 1, accountsFailed: 1 });
+    const failed = accountUpdates.calls
+      .map(([args]) => args)
+      .find(
+        (args) =>
+          args.where.id === "reporting_2" && args.data.syncStatus === "error",
+      );
+    // Meta's own user text wins over our generic one; our action follows it.
+    expect(failed?.data.syncError).toContain(
+      "Campo inválido: O campo pedido não existe nesta conta.",
+    );
+    expect(failed?.data.syncErrorDetail).toMatchObject({
+      kind: "other",
+      code: 100,
+      subcode: 1487534,
+      type: "OAuthException",
+      userTitle: "Campo inválido",
+      userMessage: "O campo pedido não existe nesta conta.",
+      fbtraceId: "AxYz123_trace",
+      step: "insights",
+      endpoint: "/act_2/insights",
+    });
+    const log = db.integrationLogs.at(-1) as Record<string, unknown>;
+    expect(log).toMatchObject({
+      status: "partial",
+      providerErrorCode: "100/1487534",
+      providerRequestId: "AxYz123_trace",
+      httpStatus: 400,
+    });
+    expect(String(log.providerErrorMessage)).toContain(
+      "O campo pedido não existe nesta conta.",
+    );
+    expect(log.responseSummary).toMatchObject({
+      accountsFailed: 1,
+      metaErrors: [expect.objectContaining({ adAccountId: "act_2", code: 100 })],
+    });
+    // Never the token, not even inside the endpoint.
+    expect(JSON.stringify(db.integrationLogs)).not.toContain("EAABsecret");
+    expect(JSON.stringify(accountUpdates.calls)).not.toContain("EAABsecret");
   });
 
   it("limits a normalized permission error (10) to that account", async () => {
@@ -1467,7 +1561,14 @@ describe("meta reporting sync circuit breaker (reporting-only)", () => {
     expect(mocks.blockUpdateMany).not.toHaveBeenCalled();
     expect(prisma.metaReportingAccount.update).toHaveBeenCalledWith({
       where: { id: "reporting_1" },
-      data: { syncStatus: "pending", syncError: META_RATE_LIMIT_MESSAGE },
+      data: {
+        syncStatus: "pending",
+        syncError: META_RATE_LIMIT_MESSAGE,
+        syncErrorDetail: expect.objectContaining({
+          kind: "rate_limited",
+          code: 17,
+        }),
+      },
     });
   });
 
@@ -1500,7 +1601,9 @@ describe("meta reporting sync circuit breaker (reporting-only)", () => {
         workspaceId: "workspace_1",
         reportingSyncBlockedAt: null,
       },
-      data: expect.objectContaining({ syncError: META_PERMISSION_MESSAGE }),
+      data: expect.objectContaining({
+        syncError: expect.stringContaining("não tem permissão"),
+      }),
     });
     expectRoutingStateUntouched(prisma as never, mocks);
   });

@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { resolveCtwaDestination } from "../../src/inbound-webhooks/authorized-ctwa-destination";
 import {
+  META_ERROR_DETAIL_CLEAR,
   blockMetaReportingSync,
   clearMetaReportingSyncBlocks,
 } from "../../src/integrations/meta/meta-reporting-sync-block";
@@ -102,6 +103,7 @@ describe("reporting-only sync block", () => {
         reportingSyncBlockReason: null,
         syncStatus: "pending",
         syncError: null,
+        syncErrorDetail: META_ERROR_DETAIL_CLEAR,
       },
     });
     expect(

@@ -121,6 +121,7 @@ import {
   testMetaOAuthAdvancedConnectionAction,
   syncMetaManualHistoryAction,
 } from "./meta-manual-actions";
+import { MetaLoginNotices } from "./meta-login-notices";
 import { MetaManualConnectionPanel } from "./meta-manual-connection-panel";
 import {
   metaAssetsRefreshSucceeded,
@@ -1931,6 +1932,9 @@ export default async function IntegrationsPage({
               </div>
             </div>
           )}
+          {oauthEnabled && legacyMetaConnected ? (
+            <MetaLoginNotices connection={metaConnection} />
+          ) : null}
           {legacyMetaConnected && workspacePermissionsUnavailable ? (
             <div className="connection-callout">
               <div>

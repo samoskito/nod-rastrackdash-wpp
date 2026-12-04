@@ -1,4 +1,8 @@
-import type { Prisma } from "@prisma/client";
+import { Prisma } from "@prisma/client";
+import type { MetaGraphErrorDetailDto } from "@wpptrack/shared";
+
+/** Clears a nullable Json column (syncErrorDetail / validationErrorDetail). */
+export const META_ERROR_DETAIL_CLEAR = Prisma.DbNull;
 
 /**
  * Reporting-only circuit breaker state (MetaReportingAccount
@@ -26,7 +30,13 @@ export const REPORTING_SYNC_UNBLOCKED = {
 export async function blockMetaReportingSync(
   client: ReportingAccountClient,
   where: Prisma.MetaReportingAccountWhereInput,
-  input: { reason: string; message: string; now?: Date },
+  input: {
+    reason: string;
+    message: string;
+    now?: Date;
+    /** Real Meta error shown in the front (code, subcode, fbtrace_id). */
+    detail?: MetaGraphErrorDetailDto | null;
+  },
 ): Promise<void> {
   await client.metaReportingAccount.updateMany({
     where: { ...where, reportingSyncBlockedAt: null },
@@ -35,6 +45,9 @@ export async function blockMetaReportingSync(
       reportingSyncBlockReason: input.reason.slice(0, 200),
       syncStatus: "error",
       syncError: input.message,
+      ...(input.detail
+        ? { syncErrorDetail: input.detail as Prisma.InputJsonValue }
+        : {}),
     },
   });
 }
@@ -55,6 +68,7 @@ export async function clearMetaReportingSyncBlocks(
         reportingSyncBlockReason: null,
         syncStatus: "pending",
         syncError: null,
+        syncErrorDetail: META_ERROR_DETAIL_CLEAR,
       },
     });
   } catch {

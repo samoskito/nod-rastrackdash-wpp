@@ -107,6 +107,8 @@ describe("PalmUP student Meta broker consumer", () => {
       "workspace-1",
       { label: "Login social PalmUP", accessToken },
       "owner-1",
+      // Login social: avisa quando o usuário do Facebook é outro.
+      { socialLogin: true },
     );
     expect(result).toEqual(discovery);
     expect(JSON.stringify(result)).not.toContain(accessToken);
@@ -318,6 +320,7 @@ describe("PalmUP connect HTTP endpoints", () => {
         "workspace-1",
         { label: "Login social PalmUP", accessToken },
         "owner-1",
+        { socialLogin: true },
       );
       expect(complete.body).toEqual(discovery);
       expect(JSON.stringify(complete.body)).not.toContain(accessToken);

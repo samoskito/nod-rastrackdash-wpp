@@ -1547,6 +1547,13 @@ model MetaIntegration {
   capiTokenTag                   String?
   primaryConversionDestinationId String?
   advancedRoutingEnabled         Boolean   @default(false)
+  /// Usuario do Facebook do ultimo login social (id e nome de /me).
+  facebookUserId                 String?
+  facebookUserName               String?
+  /// data_access_expires_at do debug_token (aviso 7 dias antes).
+  dataAccessExpiresAt            DateTime?
+  /// Revalidacao automatica do ultimo login: contas/BMs sem acesso, troca de usuario.
+  reconnectReport                Json?
   createdAt                      DateTime  @default(now())
   updatedAt                      DateTime  @updatedAt
 
@@ -1580,6 +1587,14 @@ model MetaCredential {
   validationError      String?
   createdByUserId      String?
   rotatedAt            DateTime?
+  /// Usuario do Facebook (id de /me) dono deste token.
+  facebookUserId       String?
+  /// data_access_expires_at do debug_token.
+  dataAccessExpiresAt  DateTime?
+  /// Nome do usuario do Facebook (de /me) dono deste token. Sem token.
+  facebookUserName     String?
+  /// Revalidacao da ultima troca de token: contas/BMs sem acesso, troca de usuario.
+  reconnectReport      Json?
   createdAt            DateTime             @default(now())
   updatedAt            DateTime             @updatedAt
 
@@ -1603,6 +1618,8 @@ model MetaBusinessConnection {
   defaultConversionDestinationId String?
   lastValidatedAt                DateTime?
   validationError                String?
+  /// Erro real da Meta da ultima validacao da BM. Sem token.
+  validationErrorDetail          Json?
   lastSyncedAt                   DateTime?
   createdByUserId                String?
   createdAt                      DateTime                     @default(now())
@@ -1701,6 +1718,8 @@ model MetaReportingAccount {
   lastSyncSince           String?
   lastSyncUntil           String?
   syncError               String?
+  /// Erro real da Meta da ultima sincronizacao (codigo, subcodigo, fbtrace_id, etapa). Sem token.
+  syncErrorDetail         Json?
   /// Disjuntor só da sincronização de relatórios. Nunca lido pelo envio CAPI/CTWA.
   reportingSyncBlockedAt  DateTime?
   reportingSyncBlockReason String?

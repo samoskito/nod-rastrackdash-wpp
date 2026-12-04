@@ -115,9 +115,16 @@ import {
   type MetaCredentialFatalScope,
   isMetaRateLimitError,
   metaCredentialFatalScope,
+  metaGraphErrorDetail,
+  metaGraphFailureText,
+  metaGraphProviderErrorCode,
   sanitizedMetaGraphReason,
 } from "../integrations/meta/meta-graph-error";
-import { blockMetaReportingSync } from "../integrations/meta/meta-reporting-sync-block";
+import {
+  META_ERROR_DETAIL_CLEAR,
+  blockMetaReportingSync,
+} from "../integrations/meta/meta-reporting-sync-block";
+import type { MetaGraphErrorDetailDto } from "@wpptrack/shared";
 import { MetaTokenEncryptionService } from "../integrations/meta/meta-token-encryption.service";
 import { MetaConnectionResolverService } from "../integrations/meta/meta-connection-resolver.service";
 import {
@@ -690,6 +697,10 @@ export class MetaReportingService {
       scope: MetaCredentialFatalScope;
     }> = [];
     const processedAccountIds = new Set<string>();
+    // Real Meta errors per account, for the IntegrationLog (no token).
+    const accountErrors: Array<
+      MetaGraphErrorDetailDto & { adAccountId: string | null }
+    > = [];
 
     for (const account of accounts) {
       if (deadToken) {
@@ -725,7 +736,11 @@ export class MetaReportingService {
             // blockMetaReportingSync wrote instead of showing "synced".
             ...(accountResult.reportingBlocked
               ? {}
-              : { syncStatus: "synced", syncError: null }),
+              : {
+                  syncStatus: "synced",
+                  syncError: null,
+                  syncErrorDetail: META_ERROR_DETAIL_CLEAR,
+                }),
             lastSyncedAt: new Date(),
             lastSyncSince: input.since,
             lastSyncUntil: input.until,
@@ -751,6 +766,11 @@ export class MetaReportingService {
         result.adsSynced += accountResult.adsSynced;
       } catch (error) {
         result.accountsFailed += 1;
+        const detail = metaGraphErrorDetail(error);
+
+        if (detail) {
+          accountErrors.push({ ...detail, adAccountId: account.adAccountId });
+        }
 
         if (isMetaRateLimitError(error)) {
           // Yield the whole job: the processor delays it instead of retrying.
@@ -759,6 +779,9 @@ export class MetaReportingService {
             data: {
               syncStatus: "pending",
               syncError: META_RATE_LIMIT_MESSAGE,
+              ...(detail
+                ? { syncErrorDetail: detail as Prisma.InputJsonValue }
+                : {}),
             },
           });
 
@@ -796,9 +819,17 @@ export class MetaReportingService {
           where: { id: account.id },
           data: {
             syncStatus: "error",
-            syncError: fatalScope
-              ? this.credentialFailureMessage(fatalScope)
-              : this.errorMessage(error),
+            // pt-BR text from the real Meta error (subcode-aware), instead of
+            // the raw "Invalid parameter".
+            syncError: metaGraphFailureText(
+              detail,
+              fatalScope
+                ? this.credentialFailureMessage(fatalScope)
+                : this.errorMessage(error),
+            ),
+            ...(detail
+              ? { syncErrorDetail: detail as Prisma.InputJsonValue }
+              : {}),
           },
         });
       }
@@ -826,8 +857,11 @@ export class MetaReportingService {
 
       if (result.accountsSynced === 0) {
         const error = new MetaCredentialInvalidError(
-          this.credentialFailureMessage(
-            deadToken ? "credential" : blockedAccounts[0].scope,
+          metaGraphFailureText(
+            metaGraphErrorDetail(first.error),
+            this.credentialFailureMessage(
+              deadToken ? "credential" : blockedAccounts[0].scope,
+            ),
           ),
           reason,
         );
@@ -837,6 +871,7 @@ export class MetaReportingService {
           result,
           error,
           legacyShadowParity,
+          accountErrors,
         });
         throw error;
       }
@@ -850,6 +885,7 @@ export class MetaReportingService {
         result,
         error,
         legacyShadowParity,
+        accountErrors,
       });
       throw error;
     }
@@ -871,6 +907,7 @@ export class MetaReportingService {
       startedAt,
       result,
       legacyShadowParity,
+      accountErrors,
     });
 
     return result;
@@ -2505,15 +2542,34 @@ export class MetaReportingService {
     result?: MetaStructureSyncResult;
     error?: unknown;
     legacyShadowParity?: LegacyRouteShadowParity | null;
+    accountErrors?: Array<
+      MetaGraphErrorDetailDto & { adAccountId: string | null }
+    >;
   }): Promise<void> {
     const finishedAt = new Date();
+    const metaErrors = (input.accountErrors ?? []).slice(0, 20);
+    const firstMetaError = metaErrors[0] ?? null;
+    const metaErrorText = firstMetaError
+      ? `${metaGraphFailureText(firstMetaError, "")} Meta: ${
+          firstMetaError.userMessage ?? firstMetaError.message ?? "-"
+        }`.slice(0, 1000)
+      : null;
     const errorMessage =
       input.error instanceof Error
         ? input.error.message
         : input.error
           ? "Erro desconhecido ao sincronizar relatórios Meta"
           : null;
-    const status = input.error ? "error" : "success";
+    // A run where some accounts failed is not a plain success anymore.
+    const partial =
+      !input.error && (input.result?.accountsFailed ?? 0) > 0;
+    const status = input.error ? "error" : partial ? "partial" : "success";
+    const providerErrorCode =
+      metaGraphProviderErrorCode(firstMetaError) ??
+      (input.error || partial ? "MetaReportingSyncError" : null);
+    const providerErrorMessage = input.error
+      ? [errorMessage, metaErrorText].filter(Boolean).join(" | ")
+      : metaErrorText;
 
     try {
       const integrationLog = await this.prisma.integrationLog.create({
@@ -2528,9 +2584,11 @@ export class MetaReportingService {
             0,
             finishedAt.getTime() - input.startedAt.getTime(),
           ),
-          providerRequestId: null,
-          providerErrorCode: input.error ? "MetaReportingSyncError" : null,
-          providerErrorMessage: errorMessage,
+          // fbtrace_id is Meta's own request id: support can trace the call.
+          providerRequestId: firstMetaError?.fbtraceId ?? null,
+          httpStatus: firstMetaError?.httpStatus ?? null,
+          providerErrorCode,
+          providerErrorMessage,
           requestSummary: {
             since: input.input.since,
             until: input.input.until,
@@ -2551,9 +2609,11 @@ export class MetaReportingService {
                 campaignsSynced: input.result.campaignsSynced,
                 adSetsSynced: input.result.adSetsSynced,
                 adsSynced: input.result.adsSynced,
+                ...(metaErrors.length > 0 ? { metaErrors } : {}),
               } as Prisma.InputJsonValue)
             : ({
                 errorMessage,
+                ...(metaErrors.length > 0 ? { metaErrors } : {}),
               } as Prisma.InputJsonValue),
         },
       });
@@ -2562,17 +2622,22 @@ export class MetaReportingService {
           workspaceId: input.input.workspaceId,
           source: "meta",
           eventType: "meta.reporting.sync",
-          severity: input.error ? "error" : "info",
+          severity: input.error ? "error" : partial ? "warning" : "info",
           status,
           occurredAt: finishedAt,
           title: input.error
             ? "Falha na sincronização de relatórios Meta"
-            : "Sincronização de relatórios Meta concluída",
+            : partial
+              ? "Sincronização Meta com contas em erro"
+              : "Sincronização de relatórios Meta concluída",
           message: input.error
-            ? (errorMessage ?? "A sincronização Meta falhou.")
-            : "Campanhas, conjuntos e anúncios Meta foram sincronizados.",
+            ? (providerErrorMessage ?? "A sincronização Meta falhou.")
+            : partial
+              ? (providerErrorMessage ??
+                "Algumas contas Meta falharam na sincronização.")
+              : "Campanhas, conjuntos e anúncios Meta foram sincronizados.",
           jobId: null,
-          errorCode: input.error ? "MetaReportingSyncError" : null,
+          errorCode: providerErrorCode,
           integrationLogId: integrationLog.id,
           summaryPayload: {
             since: input.input.since,
@@ -5041,13 +5106,19 @@ export class MetaReportingService {
 
     try {
       for (const account of input.blockedAccounts) {
+        const detail = metaGraphErrorDetail(account.error, { now });
+
         await blockMetaReportingSync(
           this.prisma,
           { id: account.id, workspaceId: input.workspaceId },
           {
             reason: sanitizedMetaGraphReason(account.error),
-            message: this.credentialFailureMessage(account.scope),
+            message: metaGraphFailureText(
+              detail,
+              this.credentialFailureMessage(account.scope),
+            ),
             now,
+            detail,
           },
         );
       }
@@ -5066,12 +5137,19 @@ export class MetaReportingService {
           : { workspaceId: input.workspaceId, active: true };
 
         if (sharingToken) {
+          // Subcode-aware text (expired, password changed, app removed...).
+          const detail = metaGraphErrorDetail(
+            input.blockedAccounts[0]?.error,
+            { now, kind: "credential" },
+          );
+
           await blockMetaReportingSync(this.prisma, sharingToken, {
             reason: `token_confirmed_dead ${sanitizedMetaGraphReason(
               input.blockedAccounts[0]?.error,
             )}`,
-            message: META_RECONNECT_MESSAGE,
+            message: metaGraphFailureText(detail, META_RECONNECT_MESSAGE),
             now,
+            detail,
           });
         }
       }
