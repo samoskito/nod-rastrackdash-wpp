@@ -692,6 +692,16 @@ function RuleEditForm({
         </fieldset>
       ) : null}
 
+      {editCaps.ghlStage ? (
+        <GhlStagePicker
+          connectionId={rule.connectionId}
+          value={draft.ghlStage}
+          onChange={(ghlStage) => patch({ ghlStage })}
+          load={loadGhlPipelines}
+          disabled={disabled}
+        />
+      ) : null}
+
       {editCaps.value ? (
         <fieldset className="conversion-flow-fieldset" disabled={disabled}>
           <legend>Valor enviado à Meta</legend>
@@ -724,16 +734,6 @@ function RuleEditForm({
             </>
           )}
         </fieldset>
-      ) : null}
-
-      {editCaps.ghlStage ? (
-        <GhlStagePicker
-          connectionId={rule.connectionId}
-          value={draft.ghlStage}
-          onChange={(ghlStage) => patch({ ghlStage })}
-          load={loadGhlPipelines}
-          disabled={disabled}
-        />
       ) : null}
 
       {editCaps.currency ? (

@@ -1627,11 +1627,6 @@ function DetailsStep({
 
       {draft.origin === "automation_gohighlevel" ? (
         <>
-          <ValueFields
-            draft={draft}
-            onChange={onChange}
-            fallback={draft.ghlStage !== null}
-          />
           <GhlStagePicker
             connectionId={boundConnectionId}
             value={draft.ghlStage}
@@ -1639,6 +1634,17 @@ function DetailsStep({
             load={loadGhlPipelinesAction}
             disabled={disabled}
           />
+          <ValueFields
+            draft={draft}
+            onChange={onChange}
+            fallback={draft.ghlStage !== null}
+          />
+          {draft.ghlStage !== null ? (
+            <small className="action-note">
+              O valor enviado é o da oportunidade (lead_value). O valor fixo só
+              vale quando a chamada vier sem valor.
+            </small>
+          ) : null}
           <p className="action-note">
             Depois de criar, você recebe a URL desta regra.{" "}
             {goHighLevelWebhookInstruction}, na etapa que marca o evento. Só
