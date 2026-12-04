@@ -52,7 +52,7 @@ Leia **nesta ordem** antes de propor qualquer comando:
 
 Atualizar uma instância que já está no ar é **redeploy**, não instalação. Antes de propor qualquer passo:
 
-1. Siga [`docs/setup/update.md`](setup/update.md). Se algum passo pedir banco novo, segredo novo, administrador novo ou licença nova, **pare**: isso é instalação e apagaria o que está rodando.
+1. Siga [`docs/setup/update.md`](setup/update.md). Se algum passo pedir banco novo, segredo novo, administrador novo ou licença nova, **pare**: isso é instalação e apagaria o que está rodando. Se o deploy usa um **fork com mudanças próprias** do aluno, siga antes [Atualizar um fork personalizado](#atualizar-um-fork-personalizado).
 2. Leia o que mudou desde a versão instalada:
    - a linha de notas de atualização no topo de `[Unreleased]` (ou da versão mais recente) do [`CHANGELOG.md`](../CHANGELOG.md);
    - o guia de [`docs/releases/unreleased.json`](releases/unreleased.json) (ou da Release), com backup, migrations, variáveis, preservação de customizações, verificação e recuperação.
@@ -86,6 +86,32 @@ Se a mudança pedida pelo aluno não for uma atualização (trocar uma variável
 - o guia da integração afetada.
 
 Sem isso, a IA do aluno não tem como orientá-lo.
+
+## Atualizar um fork personalizado
+
+Quando o aluno tem um fork com mudanças próprias (layout, cores, textos, logo, telas) e pede para atualizar, o objetivo é **trazer o código novo sem perder nada dele**. Siga esta ordem e não pule a confirmação.
+
+1. **Leia antes de mexer.** Confirme o repositório do aluno (`origin`, o fork) e adicione o oficial como `upstream` (`https://github.com/samoskito/nod-rastrackdash-wpp.git`). Busque os dois (`git fetch origin upstream`).
+2. **Mostre ao aluno, em português simples, duas listas:**
+   - o que **ele** personalizou: os commits e arquivos do fork que não existem na `upstream/main` (`git log upstream/main..origin/main`, `git diff --stat upstream/main...origin/main`);
+   - o que a **versão nova** traz: as notas do `CHANGELOG.md` e de `docs/releases/` desde a versão instalada, incluindo migrations e variáveis novas.
+
+   Avise quais arquivos foram mexidos pelos dois lados (provável conflito). Peça a confirmação antes de seguir.
+3. **Proteja.** Crie e envie uma branch de cópia no fork antes de qualquer merge (`backup/antes-da-atualizacao`, ou com a data). Lembre o aluno do backup do PostgreSQL.
+4. **Junte com merge, nunca com rebase.** Numa branch de trabalho (`atualizacao/<versao>`), faça `git merge upstream/main`. Nunca use `git push --force`, `git reset --hard` na `main` do fork, nem o "Discard commits" do GitHub.
+5. **Resolva os conflitos preservando os dois lados:**
+   - **Visual e textos do aluno** (CSS, cores, logos, textos de tela, componentes que ele mudou): mantenha a versão do aluno e aplique por cima a mudança funcional nova da upstream no mesmo arquivo (ex.: um botão novo entra com o estilo do aluno).
+   - **Lógica, API, schemas compartilhados, parsers, licença, auth e o que `docs/CUSTOMIZATION.md` marca como PALMUP-CORE:** fique com a upstream. Se o aluno mexeu nisso, mostre o que vai ser substituído e peça confirmação.
+   - **Migrations** (`apps/api/prisma/migrations`): sempre as da upstream, inteiras. Nunca edite, renomeie nem apague migration.
+   - **`pnpm-lock.yaml`:** fique com o da upstream e rode `pnpm install` para regenerar.
+   - **Rodapé `RastrackDash · powered by PalmUP`:** precisa continuar existindo depois do merge.
+   - Na dúvida sobre um trecho, pare e pergunte ao aluno, mostrando as duas versões.
+6. **Confira antes de enviar:** `pnpm install`, build do pacote compartilhado (`pnpm --filter "./packages/shared" build`), typecheck da API e do web, e os testes que o projeto já tem. Se algo falhar por causa do merge, corrija mantendo as regras acima; não desligue testes.
+7. **Envie para o fork** com um PR da branch de trabalho para a `main` do fork, ou com push normal (sem force) depois da confirmação do aluno. Depois siga `docs/setup/update.md` a partir do Passo 2 (variáveis novas, redeploy da API, deploy do web, verificação).
+8. **Avise sobre o selo de versão:** com commits próprios, o painel mostra "desconhecido". Isso é esperado.
+9. **Se algo quebrar depois do deploy:** volte o deploy para a branch de cópia e consulte a seção de recuperação das notas da versão. Não reinstale.
+
+O aluno pode pedir com o prompt pronto de `docs/setup/update.md` (seção "Fork com personalizações").
 
 ## Prompt de partida (aluno cola na IA)
 

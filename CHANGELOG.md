@@ -7,6 +7,10 @@ Version 1.0.0 was the initial public release of the `nod-rastrackdash-wpp` stude
 
 ## [Unreleased]
 
+### Documentation
+
+- Updating a **customized fork** without losing layout, colors, texts or logo: new section in [`docs/setup/update.md`](docs/setup/update.md#fork-com-personalizações-layout-cores-textos-logo) (backup branch, GitHub Sync fork outcomes, never "Discard commits", a ready prompt for the AI) and a step-by-step procedure for AI agents in [`docs/AI_AGENTS.md`](docs/AI_AGENTS.md#atualizar-um-fork-personalizado) (merge, never rebase or force push; keep the student visual, take upstream logic, migrations and lockfile; keep the PalmUP footer; check the build before pushing).
+
 Upgrade notes for students: [`docs/releases/unreleased.json`](docs/releases/unreleased.json). **Migration: one additive migration (`20261207090000_meta_connection_stability`). No new variable.**
 
 ### Changed

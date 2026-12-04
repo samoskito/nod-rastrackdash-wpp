@@ -2,6 +2,8 @@
 
 O que o aluno pode personalizar sem quebrar updates (`upstream` + tags).
 
+Para atualizar um fork com personalizações no código sem perder nada, siga [`setup/update.md` → Fork com personalizações](setup/update.md#fork-com-personalizações-layout-cores-textos-logo).
+
 ## Seguro editar / configurar
 
 - Nome da agencia, logo, favicon, cor primaria (whitelabel)

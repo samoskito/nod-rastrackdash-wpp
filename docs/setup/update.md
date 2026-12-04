@@ -39,9 +39,35 @@ Tudo isto já existe e continua valendo depois da atualização. Recriar qualque
 ## Passo 1 — Trazer o código novo
 
 - **Dokploy apontando para o repositório público** `https://github.com/samoskito/nod-rastrackdash-wpp`, branch `main` (o caminho do [`dokploy.md`](dokploy.md)): nada a fazer aqui — o próximo deploy já clona a `main` atual.
-- **Dokploy ou Vercel apontando para um fork seu:** primeiro sincronize o fork com o repositório público (no GitHub, a opção de sincronizar o fork com o upstream). Sem isso, o redeploy publica o **mesmo código antigo**.
+- **Dokploy ou Vercel apontando para um fork seu:** primeiro sincronize o fork com o repositório público (no GitHub, a opção de sincronizar o fork com o upstream). Sem isso, o redeploy publica o **mesmo código antigo**. **Personalizou o código no fork?** Siga antes [Fork com personalizações](#fork-com-personalizações-layout-cores-textos-logo).
 
 **Validação:** a `main` que o seu deploy usa contém a novidade (ex.: o commit do Data Crazy aparece no histórico do repositório/fork).
+
+### Fork com personalizações (layout, cores, textos, logo)
+
+Se você fez um fork e mudou o visual ou textos **no código**, a atualização precisa juntar duas coisas: as suas personalizações e o código novo do repositório oficial. Faça com calma; é aqui que quem pula etapas perde o que personalizou.
+
+**Antes de tudo, prefira personalizar pela marca (`BRAND_*`).** Nome, logo, favicon e cor primária mudam por variável de ambiente, sem tocar no código (veja [`CUSTOMIZATION.md`](../CUSTOMIZATION.md)). O que é feito por variável **nunca** dá conflito na atualização. O que é feito no código pode dar.
+
+**1. Proteja o que você personalizou.** No seu fork, crie uma cópia da `main` antes de atualizar (no GitHub: seletor de branches → digite `backup/antes-da-atualizacao` → *Create branch*). Se algo der errado, é dessa cópia que você volta. Faça também o backup do PostgreSQL ([Antes de começar](#antes-de-começar-5-minutos)).
+
+**2. Veja o que o GitHub mostra no seu fork** (botão **Sync fork**):
+
+| O GitHub mostra | O que fazer |
+|---|---|
+| "This branch is X commits behind" e **Update branch**, sem conflito | Clique em **Update branch**. As suas mudanças ficam e o código novo entra. |
+| "This branch has conflicts" com **Discard X commits** | **Nunca clique em Discard commits**: esse botão apaga as suas personalizações. Peça à IA para fazer a atualização (abaixo). |
+| Você não sabe o que mudou, ou tem medo de errar | Peça à IA (abaixo). Ela mostra o que você personalizou e o que a versão nova muda antes de alterar qualquer coisa. |
+
+**3. Pedindo à IA (Claude, Codex etc.).** Abra o seu fork na IA e cole:
+
+> Quero atualizar o meu fork do RastrackDash para a versão mais nova do repositório oficial (`samoskito/nod-rastrackdash-wpp`, branch `main`) **sem perder nada que eu personalizei** (layout, cores, textos, logo e qualquer outra mudança minha). Siga `docs/setup/update.md`, seção "Fork com personalizações", e `docs/AI_AGENTS.md`, seção "Atualizar um fork personalizado". Antes de mudar qualquer coisa, me mostre a lista do que eu personalizei e do que a versão nova muda, e me peça confirmação. Não use force push e não descarte commits meus.
+
+A IA cria a cópia de segurança, junta o código novo com o seu (mantendo o seu visual e trazendo as funções novas), confere se compila e só então envia para o seu fork. Depois disso, siga os passos 2 a 5 deste guia (variáveis novas, redeploy da API, deploy do web, verificação).
+
+**4. Depois de atualizar:** o selo de versão do painel mostra **"desconhecido"**, e não "em dia". É o esperado para fork com commits próprios: não existe versão pública igual à sua para comparar (veja [Fork ou branch própria](#fork-ou-branch-própria)). Confira a novidade pela própria tela (ex.: o card novo aparece) e pelo log da API (migrations aplicadas).
+
+**Se algo quebrou:** no Dokploy e na Vercel, faça o deploy a partir da branch `backup/antes-da-atualizacao` do seu fork. Se a versão nova trouxe migration, ela já rodou no banco; as notas de cada versão dizem se a versão anterior continua funcionando com o banco novo (seção de recuperação). Não reinstale.
 
 ## Passo 2 — Variáveis novas (só se o CHANGELOG pedir)
 
