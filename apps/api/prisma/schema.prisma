@@ -65,6 +65,7 @@ enum DiagnosticSource {
   webhook
   gohighlevel
   xmax
+  kinbox
 }
 
 enum DiagnosticSeverity {
@@ -308,6 +309,7 @@ enum InboundWebhookProvider {
   webhook
   gohighlevel
   xmax
+  kinbox
 }
 
 enum InboundWebhookParserReleaseStatus {

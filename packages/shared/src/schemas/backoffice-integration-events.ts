@@ -165,6 +165,11 @@ export const integrationReceiptReasons = {
   xmax_missing_opportunity_id: "Chamada da XMAX sem ID_oportunidade",
   xmax_missing_phone: "Oportunidade sem telefone do lead",
   xmax_value_missing: "Evento sem valor fixo na regra",
+  // Kinbox (automação que chama a URL da regra).
+  kinbox_automation_v1_invalid_payload:
+    "Formato da automação do Kinbox não reconhecido",
+  kinbox_phone_missing: "Automação do Kinbox sem telefone do lead",
+  kinbox_value_missing: "Compra sem valor (value) e sem valor fixo na regra",
   webhook_phone_missing: "Chamada sem telefone do lead (phone)",
   webhook_value_missing: "Evento sem valor (value) e sem valor fixo na regra",
   webhook_value_invalid:

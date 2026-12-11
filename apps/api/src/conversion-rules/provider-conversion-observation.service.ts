@@ -107,9 +107,11 @@ function isLeadRoutedAutomationProvider(
 ): boolean {
   return (
     isSalesPlatformProvider(provider) ||
-    // Webhook / n8n and XMAX CRM: the lead's own number, from any connection.
+    // Webhook / n8n, XMAX CRM and Kinbox: the lead's own number, from any
+    // connection.
     provider === "webhook" ||
-    provider === "xmax"
+    provider === "xmax" ||
+    provider === "kinbox"
   );
 }
 
@@ -477,14 +479,16 @@ export class ProviderConversionObservationService {
     // Webhook / n8n: its own routing (the entry of the lead's current click,
     // on any connection), phone_number_id only breaks a tie. Lead not
     // resolved: no number, the reason is decided below.
-    // XMAX CRM: same routing (the XMAX creates no lead).
+    // XMAX CRM and Kinbox: same routing (neither creates a lead).
     const webhook =
       rule.parserRelease.provider === "webhook" ||
-      rule.parserRelease.provider === "xmax";
+      rule.parserRelease.provider === "xmax" ||
+      rule.parserRelease.provider === "kinbox";
     const webhookRouting =
       webhook &&
       (input.automation.provider === "webhook" ||
-        input.automation.provider === "xmax") &&
+        input.automation.provider === "xmax" ||
+        input.automation.provider === "kinbox") &&
       purchaseLead?.status === "resolved"
         ? await resolveWebhookLeadChannel(this.prisma, {
             workspaceId: input.workspaceId,

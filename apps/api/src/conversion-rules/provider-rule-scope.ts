@@ -8,6 +8,7 @@ import {
   type ProviderConversionRuleOriginDto,
   type ProviderConversionRuleScopeDto,
   webhookEventNames,
+  kinboxEventNames,
   xmaxEventNames,
 } from "@wpptrack/shared";
 import { phoneIdentityKey } from "../common/phone/phone-identity";
@@ -177,6 +178,7 @@ export function providerRuleOrigin(
       if (provider === "webhook") return "automation_webhook";
       if (provider === "gohighlevel") return "automation_gohighlevel";
       if (provider === "xmax") return "automation_xmax";
+      if (provider === "kinbox") return "automation_kinbox";
       return null;
     }
     default:
@@ -210,6 +212,8 @@ export function providerRuleOriginChannelProviders(
     case "automation_webhook":
     // XMAX CRM: same model (XMAX creates no lead; any WhatsApp connection).
     case "automation_xmax":
+    // Kinbox: same model (the lead's own number, any WhatsApp connection).
+    case "automation_kinbox":
       return WHATSAPP_CHANNEL_PROVIDERS;
   }
 }
@@ -320,7 +324,8 @@ export function providerRuleIsSalesPlatform(
     origin === "automation_braip" ||
     origin === "automation_yampi" ||
     origin === "automation_webhook" ||
-    origin === "automation_xmax"
+    origin === "automation_xmax" ||
+    origin === "automation_kinbox"
   );
 }
 
@@ -371,6 +376,7 @@ export function providerRuleOriginRequiresConnection(
     origin === "automation_yampi" ||
     origin === "automation_webhook" ||
     origin === "automation_xmax" ||
+    origin === "automation_kinbox" ||
     origin === "automation_gohighlevel"
   );
 }
@@ -550,6 +556,23 @@ export function providerRuleCapabilities(): ProviderConversionRuleCapabilitiesDt
       labelMatch: null,
       unifiable: false,
       eventNames: [...xmaxEventNames],
+    },
+    {
+      // Kinbox (porte do SaaS): the automation of a Kinbox flow calls the rule
+      // URL. Same model as Webhook / n8n (every number, one rule per event,
+      // anchored on a live WhatsApp connection, only a paid lead); the value
+      // is the one received in the body or the rule's fixed value.
+      origin: "automation_kinbox",
+      scopes: ["all_numbers"],
+      channelProviders: [...WHATSAPP_CHANNEL_PROVIDERS],
+      authorChannelProviders: null,
+      connectionBound: false,
+      requiresConnection: providerRuleOriginRequiresConnection(
+        "automation_kinbox",
+      ),
+      labelMatch: null,
+      unifiable: false,
+      eventNames: [...kinboxEventNames],
     },
     {
       // GoHighLevel (porte do SaaS e279af76): the Webhook action of a

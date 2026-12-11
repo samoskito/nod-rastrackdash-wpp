@@ -140,7 +140,7 @@ export async function reanchorWebhookRules(
       removedAt: null,
       conversionRule: { triggerType: "provider_automation" },
       // XMAX CRM rules follow the same model (URL per rule, every number).
-      parserRelease: { is: { provider: { in: ["webhook", "xmax"] } } },
+      parserRelease: { is: { provider: { in: ["webhook", "xmax", "kinbox"] } } },
     },
     select: { id: true },
     take: 200,

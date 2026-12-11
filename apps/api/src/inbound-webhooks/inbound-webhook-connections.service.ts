@@ -166,7 +166,8 @@ export class InboundWebhookConnectionsService {
             provider !== "yampi" &&
             provider !== "waha" &&
             provider !== "webhook" &&
-            provider !== "xmax",
+            provider !== "xmax" &&
+            provider !== "kinbox",
         )
         .map((provider) => {
           const release = releaseByProvider.get(provider);

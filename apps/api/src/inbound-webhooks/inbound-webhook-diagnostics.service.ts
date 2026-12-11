@@ -25,7 +25,8 @@ type DiagnosticSource =
   | "yampi"
   | "webhook"
   | "gohighlevel"
-  | "xmax";
+  | "xmax"
+  | "kinbox";
 
 function diagnosticSourceForProvider(
   provider: InboundWebhookProviderDto,
