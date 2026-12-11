@@ -149,6 +149,9 @@ const curatedMessages: Readonly<Record<string, string>> = {
     "Este evento já tem uma regra da XMAX; use a URL dela.",
   "A regra da XMAX usa sempre o valor fixo":
     "A regra da XMAX usa sempre o valor fixo.",
+  // Kinbox (mesmo modelo; valor recebido ou fixo).
+  "Este evento já tem uma regra do Kinbox; use a URL dela":
+    "Este evento já tem uma regra do Kinbox; use a URL dela.",
   "A regra de webhook só recebe pela URL dela; para parar, pause a regra":
     "A regra de webhook só recebe pela URL dela; para parar, pause a regra.",
   "Conexao nao encontrada": "Conexão não encontrada.",
@@ -391,7 +394,8 @@ export async function createConversionRuleAction(
     const anchorChosenByApi =
       input.data.triggerType === "provider_automation" &&
       (input.data.automationSource === "webhook" ||
-        input.data.automationSource === "xmax") &&
+        input.data.automationSource === "xmax" ||
+        input.data.automationSource === "kinbox") &&
       expectedConnectionId === null;
 
     if (

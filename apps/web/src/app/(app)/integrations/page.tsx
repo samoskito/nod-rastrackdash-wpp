@@ -54,6 +54,7 @@ import {
   setRulePublicUrlAction,
 } from "./single-url/single-url-actions";
 import { XmaxPayloadExample } from "../conversions/xmax-payload-example";
+import { KinboxHubPanel } from "./kinbox/kinbox-hub-panel";
 import { legacyUrlsFor } from "./single-url/single-url-copy";
 import { loadSingleUrlData } from "./single-url/single-url-data";
 import {
@@ -1250,6 +1251,12 @@ export default async function IntegrationsPage({
       rule.automationSource === "xmax" || rule.origin === "automation_xmax",
   );
 
+  // Kinbox (CRM): same model as XMAX, no connection, one URL per rule.
+  const kinboxRules = (inboundWebhookData?.providerRules ?? []).filter(
+    (rule) =>
+      rule.automationSource === "kinbox" || rule.origin === "automation_kinbox",
+  );
+
   // Fase 5.3: URL única (Payt) e URLs por evento (Unnichat e Umbler).
   const singleUrlEnabled = Boolean(singleUrlData.endpoints?.enabled);
   const singleUrlEndpoints = singleUrlData.endpoints?.endpoints ?? [];
@@ -1351,6 +1358,13 @@ export default async function IntegrationsPage({
         Boolean(inboundWebhookData) && inboundWebhookData!.providerRulesEnabled,
       ruleCount: xmaxRules.length,
       activeRuleCount: xmaxRules.filter((rule) => rule.conversionRule.active)
+        .length,
+    },
+    kinbox: {
+      loaded:
+        Boolean(inboundWebhookData) && inboundWebhookData!.providerRulesEnabled,
+      ruleCount: kinboxRules.length,
+      activeRuleCount: kinboxRules.filter((rule) => rule.conversionRule.active)
         .length,
     },
     crm: {
@@ -1782,6 +1796,13 @@ export default async function IntegrationsPage({
     </div>
   );
 
+  // Kinbox (CRM): sem conexão própria; o painel leva à regra em Conversões.
+  const kinboxRulesHref =
+    kinboxRules.length > 0
+      ? "/conversions"
+      : "/conversions?nova=automation_kinbox";
+  const kinboxPanel = <KinboxHubPanel ruleCount={kinboxRules.length} />;
+
   const uazapiPanel = (
     <div className="integration-modal-stack">
       {whatsappProviderPanel("uazapi_byo")}
@@ -2174,6 +2195,7 @@ export default async function IntegrationsPage({
     braip: braipPanel,
     yampi: yampiPanel,
     xmax: xmaxPanel,
+    kinbox: kinboxPanel,
     meta: metaPanel,
     kommo:
       workspace && kommoViewerId && canManageKommo ? (
@@ -2388,6 +2410,15 @@ export default async function IntegrationsPage({
                   ? "Gerenciar regras da XMAX"
                   : "Configurar regra da XMAX",
               href: xmaxRulesHref,
+            },
+          ],
+          kinbox: [
+            {
+              label:
+                kinboxRules.length > 0
+                  ? "Gerenciar regras do Kinbox"
+                  : "Configurar regra do Kinbox",
+              href: kinboxRulesHref,
             },
           ],
         }}

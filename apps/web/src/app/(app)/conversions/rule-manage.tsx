@@ -24,6 +24,7 @@ import { conversionsLicenseLockedNote } from "./license-lock";
 import { MessagePhraseFields } from "./message-phrase-fields";
 import { ruleCurrencyHint, ScopeStep, ValueFields } from "./new-rule-flow";
 import { ValueSourceFields } from "./value-source-fields";
+import { isWebhookFamilyOrigin } from "./webhook-view";
 import { ReceivedEvents } from "./received-events";
 import {
   buildRuleUpdatePayload,
@@ -64,6 +65,7 @@ const automationOrigins: readonly ProviderConversionRuleOriginDto[] = [
   "automation_webhook",
   "automation_gohighlevel",
   "automation_xmax",
+  "automation_kinbox",
 ];
 
 /**
@@ -534,7 +536,7 @@ function RuleEditForm({
             <dt>Evento</dt>
             <dd>{ruleEventLabelForOrigin(origin, rule.conversionRule.eventName)}</dd>
           </div>
-          {origin === "automation_webhook" || origin === "automation_xmax" ? (
+          {isWebhookFamilyOrigin(origin) ? (
             <div>
               <dt>Alcance</dt>
               <dd>Todos os números</dd>
@@ -552,7 +554,7 @@ function RuleEditForm({
       </fieldset>
 
       {/* Webhook / n8n: sempre todos os números (o alcance não muda). */}
-      {origin === "automation_webhook" || origin === "automation_xmax" ? null : (
+      {isWebhookFamilyOrigin(origin) ? null : (
         <ScopeStep
           draft={draft}
           numbers={numbers}
@@ -705,7 +707,7 @@ function RuleEditForm({
       {editCaps.value ? (
         <fieldset className="conversion-flow-fieldset" disabled={disabled}>
           <legend>Valor enviado à Meta</legend>
-          {origin === "automation_webhook" ? (
+          {origin === "automation_webhook" || origin === "automation_kinbox" ? (
             <ValueSourceFields
               name={`webhook-value-source-${rule.id}`}
               eventName={rule.conversionRule.eventName}

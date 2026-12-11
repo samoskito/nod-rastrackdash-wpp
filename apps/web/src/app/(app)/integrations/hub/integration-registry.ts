@@ -120,6 +120,7 @@ export const integrationProviderIds = [
   "kommo",
   "pipedrive",
   "xmax",
+  "kinbox",
   "meta",
 ] as const;
 
@@ -174,6 +175,12 @@ export type IntegrationGate =
    * comes from the XMAX rules the workspace already has.
    */
   | { kind: "xmax_rules" }
+  /**
+   * Kinbox (CRM de atendimento): same model as XMAX. No connection of its
+   * own; a rule origin in Conversões (each Kinbox automation calls the
+   * rule's URL). Always offered; the state comes from its rules.
+   */
+  | { kind: "kinbox_rules" }
   | { kind: "always" };
 
 export type IntegrationProviderDefinition = {
@@ -227,6 +234,9 @@ const logoAssets: Record<IntegrationProviderId, LogoAsset> = {
   // Neutral wordmark placeholder. PENDENTE: official XMAX artwork with usage
   // permission (see public/integrations/SOURCES.md).
   xmax: { file: "xmax.svg", surface: "dark" },
+  // Neutral wordmark placeholder (same file as the SaaS). PENDENTE: official
+  // Kinbox logo with usage permission (see public/integrations/SOURCES.md).
+  kinbox: { file: "kinbox.svg", surface: "dark" },
   meta: { file: "meta.svg", surface: "dark" },
 };
 
@@ -449,6 +459,18 @@ export const integrationProviders: readonly IntegrationProviderDefinition[] = [
     description:
       "Envie conversões quando a oportunidade muda de etapa no CRM da XMAX.",
     gate: { kind: "xmax_rules" },
+  },
+  {
+    // Each Kinbox automation calls the URL of one rule (one URL per event).
+    id: "kinbox",
+    name: "Kinbox",
+    category: "crm",
+    logo: integrationLogoPath("kinbox"),
+    initials: "Kb",
+    logoSurface: logoSurface("kinbox"),
+    description:
+      "Envie a conversão quando uma automação do Kinbox chama a URL do evento.",
+    gate: { kind: "kinbox_rules" },
   },
 ];
 

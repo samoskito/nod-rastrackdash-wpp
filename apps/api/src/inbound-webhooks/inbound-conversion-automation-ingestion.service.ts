@@ -2051,10 +2051,11 @@ export class InboundConversionAutomationIngestionService {
       !rule.conversionRule.active ||
       rule.conversionRule.triggerType !== "provider_automation" ||
       (!isPaytAutomation &&
-        // Webhook / n8n (and XMAX CRM, same model): anchored on any
-        // WhatsApp connection, URL per rule.
+        // Webhook / n8n (and XMAX CRM and Kinbox, same model): anchored on
+        // any WhatsApp connection, URL per rule.
         rule.parserRelease.provider !== "webhook" &&
         rule.parserRelease.provider !== "xmax" &&
+        rule.parserRelease.provider !== "kinbox" &&
         rule.connection.provider !== "umbler" &&
         rule.connection.provider !== "unnichat" &&
         // GoHighLevel: the Workflow's Webhook action calls the rule URL.
@@ -2104,6 +2105,7 @@ export class InboundConversionAutomationIngestionService {
       (!isPaytAutomation &&
         rule.parserRelease.provider !== "webhook" &&
         rule.parserRelease.provider !== "xmax" &&
+        rule.parserRelease.provider !== "kinbox" &&
         rule.connection.provider !== "umbler" &&
         rule.connection.provider !== "unnichat" &&
         rule.connection.provider !== "gohighlevel" &&
@@ -2249,11 +2251,14 @@ export class InboundConversionAutomationIngestionService {
     }
     const webhookProvider = rule.parserRelease.provider;
     if (
-      (webhookProvider === "webhook" || webhookProvider === "xmax") &&
+      (webhookProvider === "webhook" ||
+        webhookProvider === "xmax" ||
+        webhookProvider === "kinbox") &&
       rule.parserRelease.version === webhookFamilyParserVersion(webhookProvider)
     ) {
       // First arrival, event and value source from the rule. XMAX CRM: its
-      // own body reader (opportunity), same model.
+      // own body reader (opportunity), same model. Kinbox: its own body
+      // reader too (lead + 24h window key).
       return parseWebhookFamilyForRule(
         webhookProvider,
         payload,
@@ -2364,6 +2369,8 @@ export class InboundConversionAutomationIngestionService {
         return "webhook-automation-v1";
       case "xmax":
         return "xmax-automation-v1";
+      case "kinbox":
+        return "kinbox-automation-v1";
       default:
         return "umbler-automation-v1";
     }
@@ -2447,9 +2454,12 @@ export class InboundConversionAutomationIngestionService {
     // the same contact calling again after an ad click is a first call,
     // evaluated at its own arrival (and sends the Qualified Lead once).
     // XMAX CRM: same rule (the opportunity key has no time in it either).
+    // Kinbox: same rule (only a paid lead counts; an organic call does not
+    // dedupe a later paid one).
     const organicWebhook =
       (input.parsed.provider === "webhook" ||
-        input.parsed.provider === "xmax") &&
+        input.parsed.provider === "xmax" ||
+        input.parsed.provider === "kinbox") &&
       observed.reasonCode === WEBHOOK_NOT_PAID_LEAD_REASON;
     // GoHighLevel, same rule (só lead pago): a contact without ctwa_clid is
     // blocked "ctwa_missing" and never sent. Its occurrence key (location,
@@ -2506,7 +2516,8 @@ export class InboundConversionAutomationIngestionService {
             : {}),
           // Webhook / n8n: how the call read (no contact data).
           ...((input.parsed.provider === "webhook" ||
-            input.parsed.provider === "xmax") &&
+            input.parsed.provider === "xmax" ||
+            input.parsed.provider === "kinbox") &&
           "fingerprint" in input.parsed
             ? {
                 webhookValueStatus: input.parsed.receivedValue.status,
@@ -2522,6 +2533,14 @@ export class InboundConversionAutomationIngestionService {
                 xmaxOpportunityId: input.parsed.xmax.opportunityId,
                 xmaxStage: input.parsed.xmax.stage,
                 xmaxContactLinked: input.parsed.xmax.contactLinked,
+              }
+            : {}),
+          // Kinbox: the client's event_name (free text, informative only,
+          // never decides the event) and whether ctwa_clid came filled.
+          ...("kinbox" in input.parsed && input.parsed.kinbox
+            ? {
+                kinboxEventName: input.parsed.kinbox.clientEventName,
+                kinboxCtwaReceived: input.parsed.kinbox.hasCtwa,
               }
             : {}),
           decisionId: observed.decisionId,

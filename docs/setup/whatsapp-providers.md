@@ -164,8 +164,9 @@ configuração mais comum hoje.
     exemplo chamando a URL única de conversão. Fale com o suporte.
 - **Gatilhos vindos de CRM** — **Kommo existe** e é conectado em
   `/integrations` → aba **CRM** → card **Kommo** (somente o dono da conta);
-  ele não depende da conexão Meta Cloud. **Kinbox e outros CRM / call center**:
-  **futuro**, não existe no código.
+  ele não depende da conexão Meta Cloud. **Kinbox** existe como integração de conversão por regra
+  (**Conversões → Nova regra → Automação no Kinbox**; [`kinbox.md`](kinbox.md)); ele
+  não cria lead nem conexão. Outros CRM / call center: **futuro**, não existem no código.
 - Mensagem recebida **sem** `referral.ctwa_clid` é ignorada
   (`ignored_no_ctwa`) — não vira lead.
 

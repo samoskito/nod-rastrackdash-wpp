@@ -178,6 +178,7 @@ describe("integrations route", () => {
         "uazapi_byo",
         "waha",
         "xmax",
+        "kinbox",
         "yampi",
         "zapi",
       ].sort(),
@@ -186,6 +187,9 @@ describe("integrations route", () => {
     // of Conversões with the XMAX origin already chosen.
     expect(html).toContain("/conversions?nova=automation_xmax");
     expect(html).toContain("Configurar regra da XMAX");
+    // Kinbox card (CRM tab): same, with the Kinbox origin already chosen.
+    expect(html).toContain("/conversions?nova=automation_kinbox");
+    expect(html).toContain("Configurar regra do Kinbox");
     for (const absent of [
       "unnichat",
       "gohighlevel",

@@ -57,6 +57,10 @@ export function inboundParserProductionEligible(
         // future certification migration needs no code change; while the row
         // is observation_only nothing of XMAX is sent.
         "xmax",
+        // Kinbox automation parser (porte do SaaS): certified by migration,
+        // the contract was read from real Kinbox calls. Each rule still
+        // starts in observation and needs an explicit production activation.
+        "kinbox",
       ].includes(release.provider) && release.status === "certified"
     );
   try {

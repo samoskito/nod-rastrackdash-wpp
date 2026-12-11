@@ -263,6 +263,7 @@ export function providerRuleOrigin(
   if (rule.automationSource === "yampi") return "automation_yampi";
   if (rule.automationSource === "webhook") return "automation_webhook";
   if (rule.automationSource === "xmax") return "automation_xmax";
+  if (rule.automationSource === "kinbox") return "automation_kinbox";
 
   switch (rule.conversionRule.triggerType) {
     case "message_phrase":
@@ -439,6 +440,17 @@ export function triggerDetailForProviderRule(
     case "automation_yampi":
       // Só pela URL única da Yampi (uma para a conta toda).
       return "URL única da Yampi";
+    case "automation_kinbox":
+      // Kinbox: a automação chama a URL da regra; o valor vem da chamada ou é fixo.
+      return !webhookEventCarriesValue(rule.conversionRule.eventName)
+        ? "Automação do Kinbox chama a URL da regra"
+        : (rule.webhookValueSource ?? "received") === "fixed"
+          ? rule.conversionRule.defaultValueCents
+            ? `Valor fixo de ${formatMoney(rule.conversionRule.defaultValueCents, rule.conversionRule.defaultCurrency ?? "BRL")}`
+            : "Valor fixo da regra"
+          : rule.conversionRule.defaultValueCents
+            ? `Valor recebido do Kinbox (reserva: ${formatMoney(rule.conversionRule.defaultValueCents, rule.conversionRule.defaultCurrency ?? "BRL")})`
+            : "Valor recebido do Kinbox";
     case "automation_webhook":
       // Porte do SaaS 098d0950: a URL da regra; o valor vem da chamada ou é fixo.
       return !webhookEventCarriesValue(rule.conversionRule.eventName)
@@ -1109,7 +1121,8 @@ export function ineligibleNumbers(
       origin === "automation_braip" ||
       origin === "automation_yampi" ||
       origin === "automation_webhook" ||
-      origin === "automation_xmax"
+      origin === "automation_xmax" ||
+      origin === "automation_kinbox"
       ? originChannelProviders(origin, capabilities)
       : capabilities.origins
           .filter(
@@ -1119,7 +1132,8 @@ export function ineligibleNumbers(
               item.origin !== "automation_yampi" &&
               // Webhook / n8n: any WhatsApp number, like a sale.
               item.origin !== "automation_webhook" &&
-              item.origin !== "automation_xmax",
+              item.origin !== "automation_xmax" &&
+              item.origin !== "automation_kinbox",
           )
           .flatMap((item) => item.channelProviders),
   );

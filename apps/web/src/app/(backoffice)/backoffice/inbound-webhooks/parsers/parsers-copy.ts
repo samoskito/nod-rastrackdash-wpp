@@ -19,6 +19,7 @@ export const parserProviderLabels: Record<
   webhook: "Webhook / n8n",
   gohighlevel: "GoHighLevel",
   xmax: "XMAX CRM",
+  kinbox: "Kinbox",
 };
 
 /** Texto do estado de um leitor (sem jargão de certificação). */

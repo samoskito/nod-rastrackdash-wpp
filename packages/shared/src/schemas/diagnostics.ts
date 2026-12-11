@@ -25,7 +25,8 @@ export const diagnosticSources = [
   "yampi",
   "webhook",
   "gohighlevel",
-  "xmax"
+  "xmax",
+  "kinbox",
 ] as const;
 export const diagnosticSeverities = [
   "info",

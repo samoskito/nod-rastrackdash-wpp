@@ -9,7 +9,7 @@ import { eventLabel } from "../integrations/single-url/single-url-copy";
 /**
  * Decisões puras da origem "Webhook / n8n" (uma URL por regra, uma regra por
  * evento, sempre todos os números). Sem React: testadas direto. Sem
- * dependência do Kinbox, para o port ao repositório do aluno.
+ * dependência do SaaS, para o port ao repositório do aluno.
  */
 
 export type WebhookEventName = (typeof webhookEventNames)[number];
@@ -19,18 +19,24 @@ export type WebhookEventName = (typeof webhookEventNames)[number];
  * CRM. Cada plataforma tem a sua regra por evento (a da XMAX não ocupa o
  * evento do n8n).
  */
-export type WebhookFamilySource = "webhook" | "xmax";
+export type WebhookFamilySource = "webhook" | "xmax" | "kinbox";
 
 export function isWebhookFamilyOrigin(
   origin: string | null | undefined,
-): origin is "automation_webhook" | "automation_xmax" {
-  return origin === "automation_webhook" || origin === "automation_xmax";
+): origin is "automation_webhook" | "automation_xmax" | "automation_kinbox" {
+  return (
+    origin === "automation_webhook" ||
+    origin === "automation_xmax" ||
+    origin === "automation_kinbox"
+  );
 }
 
 export function webhookSourceOfOrigin(
   origin: string | null | undefined,
 ): WebhookFamilySource {
-  return origin === "automation_xmax" ? "xmax" : "webhook";
+  if (origin === "automation_xmax") return "xmax";
+  if (origin === "automation_kinbox") return "kinbox";
+  return "webhook";
 }
 
 /** Fluxo pronto para importar no n8n (cópia de docs/setup/n8n). */
@@ -97,7 +103,8 @@ export function webhookRuleName(
   eventName: string,
   source: WebhookFamilySource = "webhook",
 ): string {
-  const platform = source === "xmax" ? "XMAX" : "Webhook / n8n";
+  const platform =
+    source === "xmax" ? "XMAX" : source === "kinbox" ? "Kinbox" : "Webhook / n8n";
   return `${platform}: ${eventLabel(eventName)}`.slice(0, 120);
 }
 
@@ -110,6 +117,8 @@ const webhookApiMessages: ReadonlySet<string> = new Set([
   // XMAX CRM (mesmo modelo).
   "Este evento já tem uma regra da XMAX; use a URL dela",
   "A regra da XMAX usa sempre o valor fixo",
+  // Kinbox (mesmo modelo; valor recebido ou fixo, como o Webhook / n8n).
+  "Este evento já tem uma regra do Kinbox; use a URL dela",
 ]);
 
 export function isWebhookApiMessage(message: string): boolean {

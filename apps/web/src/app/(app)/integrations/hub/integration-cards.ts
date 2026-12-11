@@ -106,6 +106,12 @@ export type IntegrationHubSnapshot = {
     ruleCount: number;
     activeRuleCount: number;
   };
+  /** Kinbox (CRM): same model as XMAX (no connection, only rules). */
+  kinbox?: {
+    loaded: boolean;
+    ruleCount: number;
+    activeRuleCount: number;
+  };
   crm: {
     kommo: CrmSnapshot;
     pipedrive: CrmSnapshot;
@@ -265,7 +271,20 @@ function yampiDecision(snapshot: IntegrationHubSnapshot): CardDecision {
 
 /** XMAX (CRM): always offered; state from its rules (no connection, no URL). */
 function xmaxDecision(snapshot: IntegrationHubSnapshot): CardDecision {
-  const { loaded, ruleCount, activeRuleCount } = snapshot.xmax ?? {
+  return rulesOnlyCrmDecision(snapshot.xmax);
+}
+
+/** Kinbox (CRM): same as XMAX, state from its rules. */
+function kinboxDecision(snapshot: IntegrationHubSnapshot): CardDecision {
+  return rulesOnlyCrmDecision(snapshot.kinbox);
+}
+
+function rulesOnlyCrmDecision(
+  platform:
+    | { loaded: boolean; ruleCount: number; activeRuleCount: number }
+    | undefined,
+): CardDecision {
+  const { loaded, ruleCount, activeRuleCount } = platform ?? {
     loaded: true,
     ruleCount: 0,
     activeRuleCount: 0,
@@ -420,6 +439,8 @@ function decide(
       return yampiDecision(snapshot);
     case "xmax_rules":
       return xmaxDecision(snapshot);
+    case "kinbox_rules":
+      return kinboxDecision(snapshot);
     case "always":
       return definition.id === "meta" ? metaDecision(snapshot) : available;
   }

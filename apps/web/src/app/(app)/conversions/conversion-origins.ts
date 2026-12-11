@@ -283,6 +283,31 @@ export const ruleOriginDefinitions: readonly RuleOriginDefinition[] = [
     ],
   },
   {
+    // Kinbox (porte do SaaS): cada automação do Kinbox chama a URL de uma
+    // regra (uma por evento), como o Webhook / n8n. O Kinbox não cria lead:
+    // só converte o contato que já veio do anúncio, em qualquer conexão de
+    // WhatsApp do aluno. Valor recebido na chamada ou fixo da regra.
+    id: "automation_kinbox",
+    kind: "provider",
+    label: "Automação no Kinbox",
+    description:
+      "Quando uma automação do Kinbox chama a URL da regra, para o contato que veio do anúncio.",
+    logoProvider: "kinbox",
+    fallbackChannelProviders: [
+      "umbler",
+      "gupshup",
+      "uazapi",
+      "meta_cloud",
+      "data_crazy",
+      "unnichat",
+      "waha",
+      "roichat",
+      "gohighlevel",
+    ],
+    connection: "any",
+    allowedEvents: [...webhookEventNames],
+  },
+  {
     id: "kommo",
     kind: "crm",
     label: "Etapa no Kommo",

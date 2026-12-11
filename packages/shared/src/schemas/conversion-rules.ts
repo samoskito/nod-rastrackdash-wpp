@@ -77,6 +77,9 @@ export const providerConversionAutomationSources = [
   // XMAX CRM: a automacao de uma etapa da oportunidade chama a URL de UMA
   // regra (mesmo modelo do Webhook / n8n, com o corpo da XMAX).
   "xmax",
+  // Kinbox (porte do SaaS): a automacao do Kinbox chama a URL de UMA regra
+  // (mesmo modelo do Webhook / n8n, com o corpo do Kinbox).
+  "kinbox",
 ] as const;
 export const providerConversionAutomationSourceSchema = z.enum(
   providerConversionAutomationSources,
@@ -147,10 +150,30 @@ export function isXmaxProvider(
   return provider === XMAX_PROVIDER;
 }
 /**
+ * Kinbox (porte do SaaS, CRM de atendimento WhatsApp): cada automacao do
+ * Kinbox chama a URL de UMA regra (uma URL por regra; o segredo vai na URL,
+ * o Kinbox nao assina). O evento vem da regra, nunca do payload (`event_name`
+ * e texto livre do cliente: guardado so para conferencia). Mesmo modelo do
+ * Webhook / n8n: todos os numeros, uma regra por evento, so lead pago de
+ * qualquer conexao; valor "received" = `value` + `currency` do corpo (o
+ * valor da regra e a reserva) ou "fixed" = sempre o valor da regra.
+ */
+export const KINBOX_PROVIDER = "kinbox" as const;
+export const kinboxEventNames = webhookEventNames;
+export function isKinboxProvider(
+  provider: string | null | undefined,
+): provider is typeof KINBOX_PROVIDER {
+  return provider === KINBOX_PROVIDER;
+}
+/**
  * Origens que seguem o modelo do Webhook / n8n (URL da regra, todos os
  * numeros, uma regra por evento, so lead pago de qualquer conexao).
  */
-export const webhookFamilyProviders = [WEBHOOK_PROVIDER, XMAX_PROVIDER] as const;
+export const webhookFamilyProviders = [
+  WEBHOOK_PROVIDER,
+  XMAX_PROVIDER,
+  KINBOX_PROVIDER,
+] as const;
 export type WebhookFamilyProvider = (typeof webhookFamilyProviders)[number];
 export function isWebhookFamilyProvider(
   provider: string | null | undefined,
@@ -289,6 +312,8 @@ export const providerConversionRuleOrigins = [
   "automation_gohighlevel",
   // XMAX CRM: a automacao de uma etapa da oportunidade chama a URL da regra.
   "automation_xmax",
+  // Kinbox: a automacao do Kinbox chama a URL da regra (uma URL por regra).
+  "automation_kinbox",
 ] as const;
 export const providerConversionRuleOriginSchema = z.enum(
   providerConversionRuleOrigins,
@@ -763,7 +788,8 @@ const providerAutomationCreateSchema = z
         valueOptional:
           isRoichatProvider(input.automationSource) ||
           // Webhook / n8n "valor recebido": o valor da regra e so reserva.
-          (isWebhookProvider(input.automationSource) &&
+          ((isWebhookProvider(input.automationSource) ||
+            isKinboxProvider(input.automationSource)) &&
             (input.webhookValueSource ?? "received") === "received") ||
           input.ghlOpportunityValue === true,
       });

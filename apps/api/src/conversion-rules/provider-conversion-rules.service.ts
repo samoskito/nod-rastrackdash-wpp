@@ -763,10 +763,12 @@ export class ProviderConversionRulesService {
           // WhatsApp connection of the workspace (all numbers), URL per rule.
           // XMAX CRM follows the same model (URL per rule, every number,
           // one rule per event), with its own reader and a fixed value.
+          // Kinbox (porte do SaaS) follows it too, with the Kinbox body reader.
           const webhookProvider =
             input.triggerType === "provider_automation" &&
             (input.automationSource === "webhook" ||
-              input.automationSource === "xmax")
+              input.automationSource === "xmax" ||
+              input.automationSource === "kinbox")
               ? input.automationSource
               : null;
           const webhookRule = webhookProvider !== null;
@@ -927,7 +929,9 @@ export class ProviderConversionRulesService {
           const origin: ProviderRuleOrigin = webhookRule
             ? webhookProvider === "xmax"
               ? "automation_xmax"
-              : "automation_webhook"
+              : webhookProvider === "kinbox"
+                ? "automation_kinbox"
+                : "automation_webhook"
             : this.createOrigin(input, connection, salesPlatform);
           // "Todos os numeros da <plataforma> (todas as conexoes)": explicit,
           // only for Umbler/Unnichat automations (and, since 6.8, the ROI

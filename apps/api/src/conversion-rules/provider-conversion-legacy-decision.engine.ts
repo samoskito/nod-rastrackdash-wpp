@@ -129,7 +129,9 @@ export class ProviderConversionLegacyDecisionEngine {
         // Webhook / n8n "valor recebido": the call carries the value.
         input.occurrence.provider === "webhook" ||
         // XMAX CRM: none yet (fixed value); a future value field lands here.
-        input.occurrence.provider === "xmax") &&
+        input.occurrence.provider === "xmax" ||
+        // Kinbox "valor recebido": the call carries the value (value + currency).
+        input.occurrence.provider === "kinbox") &&
       input.occurrence.observedValueCents
     ) {
       return this.eligible(

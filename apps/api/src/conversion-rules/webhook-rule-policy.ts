@@ -3,6 +3,7 @@ import { BadRequestException, ConflictException } from "@nestjs/common";
 import {
   conversionEventNameSchema,
   conversionEventRequiresValue,
+  isKinboxProvider,
   isWebhookFamilyProvider,
   isXmaxProvider,
   type WebhookFamilyProvider,
@@ -22,7 +23,8 @@ import { readWebhookValueSource } from "../inbound-webhooks/providers/webhook/we
  *   opcional) ou "fixed" (o da regra, obrigatorio quando o evento exige).
  *
  * A XMAX CRM segue as mesmas regras (uma regra por evento DA XMAX), com o
- * valor sempre fixo.
+ * valor sempre fixo. O Kinbox tambem (uma regra por evento DO Kinbox; valor
+ * recebido ou fixo, como no Webhook / n8n).
  */
 export const WEBHOOK_ALL_NUMBERS_MESSAGE =
   "A regra de webhook vale para todos os números";
@@ -34,10 +36,12 @@ export const WEBHOOK_FIXED_VALUE_MESSAGE =
   "Informe o valor fixo (ticket médio) para usar valor fixo";
 export const XMAX_EVENT_TAKEN_MESSAGE =
   "Este evento já tem uma regra da XMAX; use a URL dela";
+export const KINBOX_EVENT_TAKEN_MESSAGE =
+  "Este evento já tem uma regra do Kinbox; use a URL dela";
 export const XMAX_FIXED_VALUE_ONLY_MESSAGE =
   "A regra da XMAX usa sempre o valor fixo";
 
-/** Webhook / n8n or XMAX CRM rule (same model): its provider, else null. */
+/** Webhook / n8n, XMAX CRM or Kinbox rule (same model): its provider, else null. */
 export function webhookFamilyProviderOf(rule: {
   conversionRule: { triggerType: string };
   parserRelease?: { provider: string } | null;
@@ -49,7 +53,7 @@ export function webhookFamilyProviderOf(rule: {
     : null;
 }
 
-/** Webhook / n8n or XMAX CRM rule (URL per rule, every number). */
+/** Webhook / n8n, XMAX CRM or Kinbox rule (URL per rule, every number). */
 export function isWebhookRule(rule: {
   conversionRule: { triggerType: string };
   parserRelease?: { provider: string } | null;
@@ -88,7 +92,9 @@ export async function assertWebhookEventFree(
     throw new ConflictException(
       isXmaxProvider(provider)
         ? XMAX_EVENT_TAKEN_MESSAGE
-        : WEBHOOK_EVENT_TAKEN_MESSAGE,
+        : isKinboxProvider(provider)
+          ? KINBOX_EVENT_TAKEN_MESSAGE
+          : WEBHOOK_EVENT_TAKEN_MESSAGE,
     );
   }
 }

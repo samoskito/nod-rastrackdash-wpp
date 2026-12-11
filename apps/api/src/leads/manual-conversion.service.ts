@@ -170,6 +170,7 @@ const PROVIDER_NAMES: Record<string, string> = {
   meta_cloud: "Meta Cloud",
   webhook: "Webhook / n8n",
   xmax: "XMAX CRM",
+  kinbox: "Kinbox",
 };
 
 /** Portuguese origin of a prior conversion (409 / warning messages). */

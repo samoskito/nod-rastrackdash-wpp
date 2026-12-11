@@ -143,6 +143,11 @@ export function executionReasonLabel(reasonCode: string | null): string {
     xmax_missing_opportunity_id: "Chamada da XMAX sem ID_oportunidade",
     xmax_missing_phone: "Oportunidade sem telefone do lead",
     xmax_value_missing: "Evento sem valor fixo na regra",
+    // Kinbox (mesmas palavras dos recibos).
+    kinbox_automation_v1_invalid_payload:
+      "Formato da automação do Kinbox não reconhecido",
+    kinbox_phone_missing: "Automação do Kinbox sem telefone do lead",
+    kinbox_value_missing: "Evento sem valor (value) e sem valor fixo na regra",
     contact_multiple_numbers:
       "Lead com entrada em mais de um número: informe o phone_number_id",
     contact_not_paid_lead: "Contato não é lead de anúncio",

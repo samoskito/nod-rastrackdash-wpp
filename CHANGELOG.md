@@ -7,6 +7,12 @@ Version 1.0.0 was the initial public release of the `nod-rastrackdash-wpp` stude
 
 ## [Unreleased]
 
+Upgrade notes for students: [`docs/releases/unreleased.json`](docs/releases/unreleased.json). **Migration: two additive migrations (`20261210100000_kinbox_provider`, `20261210100100_kinbox_parser_release`). No new variable.**
+
+### Added
+
+- Kinbox (port of the SaaS integration, student-edition model): new rule origin **Conversões → Nova regra → Automação no Kinbox** (one rule and one URL per event, all numbers, paid leads only). Kinbox joins the Webhook / n8n family (as XMAX did): body reader `kinbox` `automation-v1` (certified by migration, rules still start in observation), value from the call (`value` + `currency`) or fixed, idempotency by lead + rule (24 h window except once-per-lead events). Ready-to-paste script for the Kinbox code action (JavaScript) with a **Copiar script** button (rule → Gerenciar → Endereço e configuração, and the just-created URL screen already filled in), plus a Kinbox card in Integrações → CRM. Guide: [`docs/setup/kinbox.md`](docs/setup/kinbox.md). No QR code, no One Code, `ctwa_clid` handling untouched.
+
 ## [1.8.4] - 2026-12-05
 
 Upgrade notes for students: [`docs/releases/1.8.4.json`](docs/releases/1.8.4.json). **Migration: one additive migration (`20261207090000_meta_connection_stability`). No new variable.**

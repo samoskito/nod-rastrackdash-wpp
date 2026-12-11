@@ -71,7 +71,7 @@ export type WebhookRuleValueSource = "received" | "fixed";
 
 /** Uma chamada lida para UMA regra: o evento e o valor vem dela. */
 export type ParsedWebhookRuleAutomation = {
-  /** Webhook / n8n, ou a XMAX CRM (mesmo modelo, outro corpo). */
+  /** Webhook / n8n, XMAX CRM ou Kinbox (mesmo modelo, outro corpo). */
   provider: WebhookFamilyProvider;
   automation: "crm_automation";
   eventName: ConversionEventNameDto;
@@ -96,6 +96,13 @@ export type ParsedWebhookRuleAutomation = {
     /** Etapa_oportunidade: so para consulta, nunca decide o evento. */
     stage: string | null;
     contactLinked: boolean;
+  };
+  /** Kinbox: o que o corpo trouxe (sem dados do contato). */
+  kinbox?: {
+    /** event_name como o cliente digitou: so para conferencia, nunca decide o evento. */
+    clientEventName: string | null;
+    /** ctwa_clid veio preenchido (o clique em si nao e guardado). */
+    hasCtwa: boolean;
   };
 };
 

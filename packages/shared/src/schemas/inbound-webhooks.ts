@@ -41,6 +41,10 @@ export const inboundWebhookProviders = [
   // EM OBSERVACAO) das regras chamadas pelas etapas da oportunidade. Nao cria
   // lead nem tem conexao propria: o lead pago vem da conexao de WhatsApp.
   "xmax",
+  // Kinbox: so existe como release de parser (kinbox automation-v1, lido de
+  // chamadas reais do Kinbox) das regras chamadas pelas automacoes do Kinbox.
+  // Nao cria lead nem tem conexao propria: o lead pago vem do WhatsApp.
+  "kinbox",
 ] as const;
 export const inboundWebhookParserReleaseStatuses = [
   "observation_only",
