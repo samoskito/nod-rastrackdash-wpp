@@ -182,6 +182,7 @@ const ruleProviderLabels: Record<string, string> = {
   gohighlevel: "GoHighLevel",
   webhook: "Webhook / n8n",
   xmax: "XMAX CRM",
+  kinbox: "Kinbox",
   payt: "Payt",
   braip: "Braip",
   yampi: "Yampi",

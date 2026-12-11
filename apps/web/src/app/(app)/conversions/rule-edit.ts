@@ -83,14 +83,18 @@ export function ruleEditCapabilities(
         // Webhook / n8n: valor fixo ou reserva do valor recebido.
         origin === "automation_webhook" ||
         // XMAX CRM: sempre o valor fixo da regra.
-        origin === "automation_xmax"),
+        origin === "automation_xmax" ||
+        // Kinbox: valor fixo ou reserva do valor recebido (como o webhook).
+        origin === "automation_kinbox"),
     currency: carriesValue && origin !== "structured_catalog",
     catalogAliases: origin === "structured_catalog" && Boolean(rule.catalog),
     productFilter:
       origin === "automation_payt" ||
       origin === "automation_braip" ||
       origin === "automation_yampi",
-    webhookValueSource: carriesValue && origin === "automation_webhook",
+    webhookValueSource:
+      carriesValue &&
+      (origin === "automation_webhook" || origin === "automation_kinbox"),
     ghlStage:
       origin === "automation_gohighlevel" && rule.ghlOpportunityReader === true,
   };

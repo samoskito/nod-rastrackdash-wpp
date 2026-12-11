@@ -13,6 +13,7 @@ import type { ProviderConversionRuleActionResult } from "./actions";
 import { originBetaEvents } from "./conversion-origins";
 import { PaytSetupPanel } from "./payt-setup";
 import { XmaxPayloadExample } from "./xmax-payload-example";
+import { KinboxScriptGuide } from "../integrations/kinbox/kinbox-script-guide";
 import { UmblerAutomationPayloadPanel } from "./umbler-automation-payload";
 import {
   UnnichatAutomationSetupPanel,
@@ -50,6 +51,7 @@ const platformNames: Partial<Record<ProviderConversionRuleOriginDto, string>> = 
   automation_webhook: "n8n",
   automation_gohighlevel: "GoHighLevel",
   automation_xmax: "XMAX",
+  automation_kinbox: "Kinbox",
 };
 
 // Artigo por plataforma: "na Umbler Talk", "na Payt", mas "no Unnichat".
@@ -59,6 +61,7 @@ const platformLocatives: Partial<Record<ProviderConversionRuleOriginDto, string>
   automation_webhook: "no n8n",
   automation_gohighlevel: "no GoHighLevel",
   automation_xmax: "na XMAX",
+  automation_kinbox: "no Kinbox",
 };
 
 function inPlatform(origin: ProviderConversionRuleOriginDto): string {
@@ -108,10 +111,12 @@ function SetupSteps({
   origin,
   rule,
   capabilities,
+  freshUrl = null,
 }: {
   origin: ProviderConversionRuleOriginDto;
   rule: ProviderConversionRuleDto;
   capabilities?: ProviderConversionRuleCapabilitiesDto | null;
+  freshUrl?: string | null;
 }) {
   if (origin === "automation_payt") {
     // The Payt panel already carries the setup steps: list them only once.
@@ -176,6 +181,16 @@ function SetupSteps({
         </ol>
         <XmaxPayloadExample />
       </>
+    );
+  }
+  if (origin === "automation_kinbox") {
+    // Kinbox: script pronto da ação de código; com a URL recém-gerada ele já
+    // sai preenchido (a URL só aparece uma vez).
+    return (
+      <KinboxScriptGuide
+        eventName={rule.conversionRule.eventName}
+        webhookUrl={freshUrl}
+      />
     );
   }
   if (origin === "automation_webhook") {
@@ -631,7 +646,12 @@ export function RuleEndpoint({
             ) : null}
           </>
         ) : (
-          <SetupSteps origin={origin} rule={rule} capabilities={capabilities} />
+          <SetupSteps
+            origin={origin}
+            rule={rule}
+            capabilities={capabilities}
+            freshUrl={newUrl}
+          />
         )}
       </section>
     </div>

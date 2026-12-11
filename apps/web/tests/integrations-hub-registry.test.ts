@@ -93,6 +93,8 @@ describe("integration registry", () => {
         "pipedrive",
         // XMAX CRM: rule origin in Conversões, always offered.
         "xmax",
+        // Kinbox: same model as XMAX (rule origin, always offered).
+        "kinbox",
         "meta",
       ].sort(),
     );
@@ -180,7 +182,7 @@ describe("integration registry", () => {
       "yampi",
     ]);
     expect(inTab("ads")).toEqual(["meta"]);
-    expect(inTab("crm")).toEqual(["kommo", "pipedrive", "xmax"]);
+    expect(inTab("crm")).toEqual(["kommo", "pipedrive", "xmax", "kinbox"]);
     expect(integrationTabForCategory("crm")).toBe("crm");
   });
 
@@ -354,7 +356,7 @@ describe("buildIntegrationCards", () => {
 
     const crm = cardsForTab(cards, "crm");
     expect(ids(crm.active)).toEqual(["kommo"]);
-    expect(ids(crm.available)).toEqual(["pipedrive", "xmax"]);
+    expect(ids(crm.available)).toEqual(["pipedrive", "xmax", "kinbox"]);
     expect(crm.active[0].status.label).toBe("Ativa");
   });
 
@@ -534,6 +536,41 @@ describe("buildIntegrationCards", () => {
     });
     // Offered even though the API never lists Payt as a connection provider.
     expect(ids(buildIntegrationCards(snapshot()))).toContain("payt");
+  });
+
+  it("shows the Kinbox card in the CRM tab from its rules, never as a connection", () => {
+    const find = (patch?: IntegrationHubSnapshot["kinbox"]) =>
+      buildIntegrationCards(snapshot(patch ? { kinbox: patch } : {})).find(
+        (card) => card.id === "kinbox",
+      );
+
+    const none = find();
+    expect(none?.tab).toBe("crm");
+    expect(none?.category).toBe("crm");
+    expect(none?.name).toBe("Kinbox");
+    expect(none?.logo).toBe("/integrations/kinbox.svg");
+    expect(none?.state).toBe("available");
+    expect(none?.status).toEqual({ label: "Disponível", tone: "neutral" });
+    expect(none?.detail).toBeNull();
+    expect(none?.comingSoon).toBe(false);
+    expect(none?.description).toContain("automação do Kinbox");
+
+    const active = find({ loaded: true, ruleCount: 2, activeRuleCount: 2 });
+    expect(active?.state).toBe("active");
+    expect(active?.status).toEqual({ label: "Ativa", tone: "ok" });
+    expect(active?.detail).toBe("2 regras");
+
+    const paused = find({ loaded: true, ruleCount: 1, activeRuleCount: 0 });
+    expect(paused?.state).toBe("active");
+    expect(paused?.status).toEqual({ label: "Regras pausadas", tone: "warn" });
+    expect(paused?.detail).toBe("1 regra");
+
+    const unknown = find({ loaded: false, ruleCount: 0, activeRuleCount: 0 });
+    expect(unknown?.state).toBe("available");
+    expect(unknown?.status).toEqual({
+      label: "Não foi possível verificar",
+      tone: "warn",
+    });
   });
 
   it("shows the XMAX card in the CRM tab from its rules, never as a connection", () => {

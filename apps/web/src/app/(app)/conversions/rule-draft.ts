@@ -382,7 +382,9 @@ function webhookPayload(
     return {
       ok: false,
       message:
-        source === "xmax" ? "Informe o valor da conversão." : "Informe o ticket médio.",
+        source === "webhook"
+          ? "Informe o ticket médio."
+          : "Informe o valor da conversão.",
     };
   }
   return {

@@ -22,6 +22,7 @@ const originIcons: Record<RuleOriginId, LucideIcon> = {
   automation_webhook: Webhook,
   automation_gohighlevel: Webhook,
   automation_xmax: KanbanSquare,
+  automation_kinbox: Webhook,
   kommo: KanbanSquare,
   pipedrive: KanbanSquare,
 };

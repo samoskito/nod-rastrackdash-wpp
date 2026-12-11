@@ -41,6 +41,7 @@ import { PendingNumbersWarning } from "./pending-numbers";
 import { PaytSetupPanel } from "./payt-setup";
 import { UmblerAutomationPayloadPanel } from "./umbler-automation-payload";
 import { XmaxPayloadExample } from "./xmax-payload-example";
+import { KinboxScriptGuide } from "../integrations/kinbox/kinbox-script-guide";
 import { ValueSourceFields } from "./value-source-fields";
 import {
   firstFreeWebhookEvent,
@@ -543,6 +544,18 @@ export function NewRuleFlow({
                 </p>
                 <XmaxPayloadExample />
               </>
+            ) : draft?.origin === "automation_kinbox" ? (
+              <>
+                <p className="action-note">
+                  Cole esta URL na automação do Kinbox (ação de código) que
+                  marca este evento. A regra começa em observação: confira o
+                  recebimento em Eventos recebidos antes de ativar o envio.
+                </p>
+                <KinboxScriptGuide
+                  eventName={draft.eventName}
+                  webhookUrl={result.webhookUrl}
+                />
+              </>
             ) : draft?.origin === "automation_webhook" ? (
               <p className="action-note">
                 Use esta URL no n8n ou no painel (POST com o JSON do lead). A
@@ -961,7 +974,13 @@ function EventStep({
         eventName={definition.lockedEvent ?? draft.eventName}
         mode={webhook ? "observation" : "production"}
       />
-      {draft.origin === "automation_xmax" ? (
+      {draft.origin === "automation_kinbox" ? (
+        <p className="action-note">
+          Uma automação do Kinbox chama a URL desta regra quando o evento
+          acontece. Vale para os leads de qualquer número conectado; o evento
+          enviado à Meta é o escolhido aqui. Uma regra por evento.
+        </p>
+      ) : draft.origin === "automation_xmax" ? (
         <p className="action-note">
           A automação da etapa no CRM da XMAX chama a URL desta regra quando a
           oportunidade entra na etapa. Vale para os leads de qualquer número
@@ -1727,6 +1746,26 @@ function DetailsStep({
         </>
       ) : null}
 
+      {draft.origin === "automation_kinbox" ? (
+        <>
+          <ValueSourceFields
+            name="kinbox-new-rule-value-source"
+            eventName={draft.eventName}
+            source={draft.webhookValueSource}
+            value={draft.averageValue}
+            disabled={disabled}
+            onSourceChange={(webhookValueSource) =>
+              onChange({ webhookValueSource })
+            }
+            onValueChange={(averageValue) => onChange({ averageValue })}
+          />
+          <p className="action-note">
+            Depois de criar, você recebe a URL desta regra e o script pronto
+            para colar na automação do Kinbox.
+          </p>
+        </>
+      ) : null}
+
       {draft.origin === "automation_webhook" ? (
         <>
           <ValueSourceFields
@@ -1928,6 +1967,9 @@ function RoichatPurchaseFields({
 export function ruleCurrencyHint(origin: string): string {
   if (origin === "automation_xmax") {
     return "A moeda do valor fixo desta regra.";
+  }
+  if (origin === "automation_kinbox") {
+    return "A moeda enviada pelo Kinbox vence; esta vale para o valor fixo e quando ela não vier.";
   }
   if (origin === "automation_webhook") {
     return "A moeda enviada na chamada vence; esta vale para o valor fixo e quando ela não vier.";
