@@ -208,6 +208,8 @@ pixel do número. Cada número escolhe o roteamento Meta: **Herdar do workspace*
 número e regras já nascem enviando. Passo a passo, verificação e rollback em
 [`setup/unnichat.md`](setup/unnichat.md).
 
+**Kinbox** (CRM de atendimento) não tem conexão própria: ele funciona por regra. Em **Conversões → Nova regra → Automação no Kinbox**, crie uma regra por evento (Lead qualificado, Compra...), copie a URL e o **script pronto** (botão **Copiar script**) e cole na ação de código (JavaScript) da automação do Kinbox. No script, troque `WEBHOOK_RASTRACKDASH` pela URL da regra e, nos eventos com valor, `API_TOKEN_KINBOX` pelo token do Kinbox (Kinbox: **Configurações → Integrações → API Token**). O `event_name` do script é o evento da regra. Só lead que veio de anúncio conta; a regra nasce em observação até você ativar o envio. Passo a passo em [`setup/kinbox.md`](setup/kinbox.md).
+
 **ROI Chat** (WhatsApp API Oficial, Fase 6.8) fica na aba **WhatsApp**, ao
 lado de WAHA e WhatsApp Cloud API, e é uma conexão por número: no card **ROI
 Chat**, clique em **Gerar webhook**, informe o nome e o número de WhatsApp
