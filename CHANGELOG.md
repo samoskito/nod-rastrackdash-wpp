@@ -7,7 +7,9 @@ Version 1.0.0 was the initial public release of the `nod-rastrackdash-wpp` stude
 
 ## [Unreleased]
 
-Upgrade notes for students: [`docs/releases/unreleased.json`](docs/releases/unreleased.json). **Migration: two additive migrations (`20261210100000_kinbox_provider`, `20261210100100_kinbox_parser_release`). No new variable.**
+## [1.8.5] - 2026-12-10
+
+Upgrade notes for students: [`docs/releases/1.8.5.json`](docs/releases/1.8.5.json). **Migration: two additive migrations (`20261210100000_kinbox_provider`, `20261210100100_kinbox_parser_release`). No new variable.**
 
 ### Added
 
