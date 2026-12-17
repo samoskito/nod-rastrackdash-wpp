@@ -31,6 +31,8 @@ export type MetaSyncCoverageMessages = {
 
 export function metaSyncCoverageMessages(
   coverage: MetaSyncCoverageDto | undefined | null,
+  /** Link público: sem nome de conta e sem instrução para o dono da conta. */
+  publicView = false,
 ): MetaSyncCoverageMessages {
   if (!coverage) {
     return { availability: null, delay: null };
@@ -45,7 +47,9 @@ export function metaSyncCoverageMessages(
         }. Antes disso, investimento e conversas Meta aparecem como zero.`
       : null;
   const delay =
-    coverage.problemAccounts.length > 0 && coverage.staleSince
+    coverage.problemAccounts.length > 0 && coverage.staleSince && publicView
+      ? `A atualização dos dados da Meta está atrasada desde ${coverageInstantLabel(coverage.staleSince)}.`
+      : coverage.problemAccounts.length > 0 && coverage.staleSince
       ? `Sincronização da Meta atrasada desde ${coverageInstantLabel(coverage.staleSince)} — reconecte a conta ou sincronize.${
           coverage.problemAccounts.length <= 3
             ? ` Contas: ${coverage.problemAccounts.map((account) => account.name).join(", ")}.`
@@ -63,12 +67,18 @@ export function metaSyncCoverageMessages(
 export function MetaSyncCoverageNotice({
   coverage,
   action,
+  hideAction = false,
 }: {
   coverage: MetaSyncCoverageDto | undefined | null;
   /** Ação extra (ex.: o botão Sincronizar Meta já existente nos relatórios). */
   action?: string;
+  /** Link público de relatório: só o aviso, sem ação nem link do app. */
+  hideAction?: boolean;
 }) {
-  const { availability, delay } = metaSyncCoverageMessages(coverage);
+  const { availability, delay } = metaSyncCoverageMessages(
+    coverage,
+    hideAction,
+  );
 
   if (!availability && !delay) {
     return null;
@@ -91,10 +101,12 @@ export function MetaSyncCoverageNotice({
       {availability ? <span>{availability}</span> : null}
       {delay ? (
         <span>
-          {delay} {action ? `${action} ` : ""}
-          <Link className="conversion-inline-link" href="/integrations">
-            Abrir Integrações
-          </Link>
+          {delay} {action && !hideAction ? `${action} ` : ""}
+          {hideAction ? null : (
+            <Link className="conversion-inline-link" href="/integrations">
+              Abrir Integrações
+            </Link>
+          )}
         </span>
       ) : null}
     </div>

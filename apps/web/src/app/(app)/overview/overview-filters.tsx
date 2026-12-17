@@ -56,6 +56,14 @@ type OverviewFiltersProps = {
   until?: string;
   whatsappInstanceId?: string;
   whatsappInstances: WhatsappNumberOption[];
+  /** `/overview` no app; `/r/<token>` no link público de relatório. */
+  basePath?: string;
+  /** Mantidos em toda navegação (link público: o ticket `k`). */
+  keepParams?: Record<string, string>;
+  /** Link público: só período e campanha (sem número). */
+  readOnly?: boolean;
+  /** Link público: primeiro e último dia que os campos de data aceitam. */
+  dateLimits?: { min: string; max: string };
 };
 
 type CampaignOptionGroups =
@@ -132,7 +140,11 @@ const campaignComboboxGroups: FilterComboboxGroup[] = [
 ];
 
 /** Canonical, shareable href: fixed param order, empty params omitted. */
-export function overviewFiltersHref(filters: OverviewFilterValues): string {
+export function overviewFiltersHref(
+  filters: OverviewFilterValues,
+  basePath = "/overview",
+  keepParams: Record<string, string> = {},
+): string {
   const params = new URLSearchParams();
 
   for (const key of filterKeys) {
@@ -145,8 +157,12 @@ export function overviewFiltersHref(filters: OverviewFilterValues): string {
     }
   }
 
+  for (const [key, value] of Object.entries(keepParams)) {
+    params.set(key, value);
+  }
+
   const query = params.toString();
-  return query ? `/overview?${query}` : "/overview";
+  return query ? `${basePath}?${query}` : basePath;
 }
 
 function sameFilterValue(left: string | string[], right: string | string[]) {
@@ -288,8 +304,13 @@ export function OverviewFilters({
   until,
   whatsappInstanceId,
   whatsappInstances,
+  basePath = "/overview",
+  keepParams,
+  readOnly = false,
+  dateLimits,
 }: OverviewFiltersProps) {
   const router = useRouter();
+  const keep = keepParams ?? {};
   const [isPending, startTransition] = useOverviewTransition();
   const dateErrorId = useId();
   const businesses = useMemo(
@@ -305,7 +326,7 @@ export function OverviewFilters({
     whatsappInstanceId: whatsappInstanceId ?? "",
     campaignIds: campaignIds ?? [],
   };
-  const appliedHref = overviewFiltersHref(applied);
+  const appliedHref = overviewFiltersHref(applied, basePath, keep);
   // Local edits; the URL (props) is the source of truth once it lands.
   const [fields, setFields] = useState<OverviewFilterValues>(applied);
   const fieldsRef = useRef(fields);
@@ -450,7 +471,7 @@ export function OverviewFilters({
       dateRangeStatus(next.since, next.until) === "valid"
         ? { since: next.since, until: next.until }
         : { since: applied.since, until: applied.until };
-    const href = overviewFiltersHref({ ...next, ...period });
+    const href = overviewFiltersHref({ ...next, ...period }, basePath, keep);
 
     if (href === lastCommittedHrefRef.current) {
       return;
@@ -568,7 +589,7 @@ export function OverviewFilters({
 
   return (
     <form
-      action="/overview"
+      action={basePath}
       className={`overview-filter-bar${showAccountGroup ? "" : " single-row"}`}
       aria-label="Filtros da visão geral"
       onSubmit={handleSubmit}
@@ -578,7 +599,18 @@ export function OverviewFilters({
         {hasActiveFilter ? (
           <Link
             className="button ghost icon-button"
-            href="/overview"
+            href={overviewFiltersHref(
+              {
+                since: "",
+                until: "",
+                businessId: "",
+                adAccountId: "",
+                whatsappInstanceId: "",
+                campaignIds: [],
+              },
+              basePath,
+              keep,
+            )}
             aria-label="Limpar filtros"
             title="Limpar filtros"
           >
@@ -601,6 +633,8 @@ export function OverviewFilters({
             type="date"
             name="since"
             value={fields.since}
+            min={dateLimits?.min}
+            max={dateLimits?.max}
             onChange={(event) =>
               handleDateChange("since", event.currentTarget.value)
             }
@@ -613,6 +647,8 @@ export function OverviewFilters({
             type="date"
             name="until"
             value={fields.until}
+            min={dateLimits?.min}
+            max={dateLimits?.max}
             aria-invalid={dateOrderInvalid ? "true" : undefined}
             aria-describedby={dateOrderInvalid ? dateErrorId : undefined}
             onChange={(event) =>
@@ -688,11 +724,12 @@ export function OverviewFilters({
       <div
         className="overview-filter-group overview-filter-group-cut"
         role="group"
-        aria-label="Número e campanha"
+        aria-label={readOnly ? "Campanha" : "Número e campanha"}
       >
         <span className="micro-label overview-filter-group-label">
-          Número e campanha
+          {readOnly ? "Campanha" : "Número e campanha"}
         </span>
+        {readOnly ? null : (
         <label className="filter-field overview-scope-filter">
           <span>Número WhatsApp</span>
           {presentationMode ? (
@@ -728,6 +765,7 @@ export function OverviewFilters({
             </select>
           )}
         </label>
+        )}
 
         <FilterCombobox
           className="overview-scope-filter overview-campaign-filter"
@@ -826,6 +864,10 @@ export function OverviewFilters({
           </div>
         ) : null}
       </div>
+
+      {Object.entries(keep).map(([key, value]) => (
+        <input key={key} type="hidden" name={key} value={value} />
+      ))}
 
       {/* Implicit Enter-submit and the no-JS GET still need a submitter. */}
       <button className="sr-only" type="submit" tabIndex={-1}>
