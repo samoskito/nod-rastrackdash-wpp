@@ -22,6 +22,7 @@ export type BackofficeActionState = {
   };
   activationUrl?: string;
   acceptUrl?: string;
+  secretToken?: string;
 };
 
 export type BackofficeFormAction = (

@@ -14,6 +14,7 @@ import {
   Building2,
   ChevronDown,
   Coins,
+  Link2,
   ShieldCheck,
   UserPlus,
   UsersRound,
@@ -39,6 +40,10 @@ import {
   getWorkspaceCurrencySettings,
 } from "../../../lib/currency-settings";
 import { CurrencySettingsSection } from "./currency-settings-section";
+import {
+  ReportLinkSettingsSection,
+  getWorkspaceReportLinks,
+} from "./report-link-settings-section";
 import { saveOpsAlertSettingsAction } from "./ops-alert-settings-actions";
 type AccountUserDto = {
   id: string;
@@ -564,6 +569,7 @@ export default async function SettingsPage() {
     opsAlertSettings,
     currencySettings,
     adAccountCurrencies,
+    reportLinks,
   ] = await Promise.all([
     getWorkspaceSettings(),
     getFunnelConfiguration(),
@@ -571,6 +577,7 @@ export default async function SettingsPage() {
     getOpsAlertSettings(),
     getWorkspaceCurrencySettings(),
     getAdAccountCurrencies(),
+    getWorkspaceReportLinks(),
   ]);
   const workspaceConversionCurrency =
     currencySettings?.conversionCurrency ?? "BRL";
@@ -729,6 +736,12 @@ export default async function SettingsPage() {
           <Coins size={16} aria-hidden="true" />
           Moeda
         </a>
+        {reportLinks?.canManage ? (
+          <a href="#configuracao-links-relatorio">
+            <Link2 size={16} aria-hidden="true" />
+            Links de relatório
+          </a>
+        ) : null}
         <a href="#configuracao-operacao">
           <Bell size={16} aria-hidden="true" />
           Operação
@@ -1296,6 +1309,8 @@ export default async function SettingsPage() {
         settings={currencySettings}
       />
 
+      <ReportLinkSettingsSection list={reportLinks} sectionNumber="05" />
+
       <section
         className="settings-domain-section settings-ops-alerts-domain"
         id="configuracao-operacao"
@@ -1303,7 +1318,7 @@ export default async function SettingsPage() {
       >
         <div className="settings-domain-heading">
           <span className="settings-domain-number" aria-hidden="true">
-            05
+            {reportLinks?.canManage ? "06" : "05"}
           </span>
           <div className="settings-domain-title">
             <h2 id="settings-ops-alerts-title">Alertas WhatsApp</h2>

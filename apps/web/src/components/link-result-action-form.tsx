@@ -16,12 +16,14 @@ import { CopyLinkButton } from "./copy-link-button";
 export function LinkResultActionForm({
   action,
   linkField,
+  copyLabel,
   className,
   resetOnSuccess = false,
   children,
 }: {
   action: BackofficeFormAction;
-  linkField: "activationUrl" | "acceptUrl";
+  linkField: "activationUrl" | "acceptUrl" | "secretToken";
+  copyLabel?: string;
   className?: string;
   resetOnSuccess?: boolean;
   children: ReactNode;
@@ -49,7 +51,7 @@ export function LinkResultActionForm({
             readOnly
             value={link}
           />
-          <CopyLinkButton url={link} />
+          <CopyLinkButton url={link} {...(copyLabel ? { label: copyLabel } : {})} />
         </div>
       ) : null}
     </div>
