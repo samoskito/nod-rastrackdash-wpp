@@ -30,3 +30,4 @@ export * from "./schemas/backoffice-integration-events";
 export * from "./schemas/manual-conversions";
 export * from "./schemas/crm";
 export * from "./meta-graph-errors";
+export * from "./schemas/report-links";
