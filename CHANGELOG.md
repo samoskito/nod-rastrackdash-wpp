@@ -7,6 +7,10 @@ Version 1.0.0 was the initial public release of the `nod-rastrackdash-wpp` stude
 
 ## [Unreleased]
 
+### Added
+
+- Links de relatório (port do SaaS, sem Site/Formulário): em **Configurações → Links de relatório** o dono ou admin cria um endereço público, só de leitura, com nome, validade, senha opcional, contato do lead mascarado ou completo e limite de dias para trás; a URL aparece uma única vez e o link pode ser revogado. A página `/r/<token>` mostra Visão geral, Relatórios e Leads sem login e sem nenhuma ação (sem editar, pausar, sincronizar ou exportar), abre em iframe (GoHighLevel) e não vaza o endereço, não indexa e não guarda cache. Variável opcional `PUBLIC_REPORT_PROXY_SECRET` (mesmo valor na API e no web) para limitar por visitante. Guia: [`docs/setup/links-de-relatorio.md`](docs/setup/links-de-relatorio.md).
+
 ## [1.8.5] - 2026-12-10
 
 Upgrade notes for students: [`docs/releases/1.8.5.json`](docs/releases/1.8.5.json). **Migration: two additive migrations (`20261210100000_kinbox_provider`, `20261210100100_kinbox_parser_release`). No new variable.**

@@ -585,6 +585,14 @@ O provedor `nod_api` autentica usando `LICENSE_KEY` + fingerprint da instância 
 
 Essas variáveis nunca escondem o rodapé residual `RastrackDash · powered by PalmUP` — isso é fixo no produto (veja [`../CUSTOMIZATION.md`](../CUSTOMIZATION.md)).
 
+### Links de relatório (opcional)
+
+| Variável | Obrigatória | Onde obter | Onde inserir | Secreto |
+|---|---|---|---|---|
+| `PUBLIC_REPORT_PROXY_SECRET` | Não (opcional) | Texto longo e aleatório, gerado por você | **Mesmo valor** no `.env` da API e nas variáveis do web | Sim |
+
+Com ela, o web repassa o IP do visitante do link público de relatório e a API limita os acessos por visitante; sem ela, o limite vale só por link. Valores diferentes na API e no web fazem a API ignorar o IP. Guia completo: [`links-de-relatorio.md`](links-de-relatorio.md).
+
 ## Regra: `NEXT_PUBLIC_*` vs. variável só de servidor
 
 - Qualquer variável com prefixo `NEXT_PUBLIC_` é embutida no bundle do navegador e é **pública** — hoje isso é só `NEXT_PUBLIC_API_URL`. Nunca crie uma `NEXT_PUBLIC_*` para um token, senha ou chave.
