@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 // @ts-expect-error -- Next's compiled path-to-regexp has no type declarations
@@ -134,5 +135,16 @@ describe("public report link: unlock without cookies", () => {
 
     expect(sent.get("x-report-ticket")).toBe("body.sig");
     expect(sent.get("cookie")).toBeNull();
+  });
+
+  it("mostra o rodapé da marca em qualquer largura", () => {
+    const css = readFileSync(
+      new URL("../src/styles/public-report.css", import.meta.url),
+      "utf8",
+    ).replace(/\r\n/g, "\n");
+
+    expect(css).toContain(
+      ".public-report-shell .content-footer {\n  display: block;",
+    );
   });
 });

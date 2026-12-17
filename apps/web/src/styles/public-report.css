@@ -248,3 +248,8 @@
     flex: 1 1 calc(50% - 8px);
   }
 }
+
+/* Sem menu lateral aqui: o rodapé da marca aparece em qualquer largura. */
+.public-report-shell .content-footer {
+  display: block;
+}
