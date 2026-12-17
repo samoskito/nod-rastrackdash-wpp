@@ -34,7 +34,7 @@ Em **Configurações → Links de relatório**, clique em **Revogar** na linha d
 
 ## Colocar o relatório dentro do GoHighLevel (iframe)
 
-O link abre dentro de iframe, em qualquer site ou no GoHighLevel. Os endereços `/r/...` aceitam ser exibidos em qualquer página; o resto do painel continua com as proteções de sempre.
+O link abre dentro de iframe, em qualquer site ou no GoHighLevel. Os endereços `/r/...` aceitam ser exibidos em qualquer página; o restante do painel não mudou.
 
 Exemplo no GoHighLevel (os nomes dos menus mudam de tempos em tempos):
 
