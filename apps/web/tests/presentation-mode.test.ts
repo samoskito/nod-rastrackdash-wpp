@@ -40,7 +40,7 @@ describe("presentation mode", () => {
       ["../src/components/app-shell.tsx", "Workspace demonstrativo"],
       ["../src/app/(app)/leads/page.tsx", "Lead oculto"],
       ["../src/app/(app)/leads/[leadId]/page.tsx", "(00) 00000-0000"],
-      ["../src/app/(app)/reports/page.tsx", "Campanha oculta"],
+      ["../src/app/(app)/reports/reports-view.tsx", "Campanha oculta"],
       ["../src/app/(app)/events/page.tsx", "Lead oculto"],
       ["../src/app/(app)/events/event-audit-details.tsx", "Payload oculto"],
       ["../src/app/(app)/integrations/page.tsx", "Pixel oculto"],

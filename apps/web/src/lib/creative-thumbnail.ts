@@ -13,6 +13,10 @@ const VERSION_PATTERN = /^[0-9a-f]{6,64}$/u;
 export function storedCreativeThumbnailSrc(
   adId: string | null | undefined,
   version: string | null | undefined,
+  /** Link público de relatório: rota própria (`/r/<token>/thumb`). */
+  base = "/reports/creative-thumbnails/ads",
+  /** Parâmetros extras (link público: o ticket da senha `k`). */
+  extra: Record<string, string> = {},
 ): string | null {
   if (!adId || !version) {
     return null;
@@ -22,7 +26,9 @@ export function storedCreativeThumbnailSrc(
     return null;
   }
 
-  return `/reports/creative-thumbnails/ads/${encodeURIComponent(adId)}?v=${version}`;
+  const params = new URLSearchParams({ v: version, ...extra });
+
+  return `${base}/${encodeURIComponent(adId)}?${params.toString()}`;
 }
 
 export function isAllowedCreativeAdId(adId: string): boolean {

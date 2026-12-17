@@ -56,7 +56,8 @@ export function MetaEntityControls({
   level,
   name,
 }: {
-  action: BackofficeFormAction;
+  /** Ausente no link público (só leitura: nenhum diálogo é renderizado). */
+  action?: BackofficeFormAction;
   budget?: ReportBudget | null;
   canManage: boolean;
   /** Moeda da conta de anúncio: o orçamento vive nela na Meta. */
@@ -67,6 +68,7 @@ export function MetaEntityControls({
   level: MetaLevel;
   name: string;
 }) {
+  const canEdit = canManage && action !== undefined;
   const statusDialogRef = useRef<HTMLDialogElement>(null);
   const budgetDialogRef = useRef<HTMLDialogElement>(null);
   const normalizedStatus = configuredStatus?.toUpperCase();
@@ -79,7 +81,7 @@ export function MetaEntityControls({
   const copy = levelCopy[level];
   const money = (cents: number) => formatReportMoney(cents, currency);
   const budgetIsEditable =
-    canManage && budget?.editable && budget.owner === level;
+    canEdit && budget?.editable && budget.owner === level;
   const closeStatusDialog = useCallback(
     () => statusDialogRef.current?.close(),
     [],
@@ -92,7 +94,7 @@ export function MetaEntityControls({
   return (
     <div className="meta-entity-controls">
       <div className="meta-entity-control-row">
-        {statusIsMutable && canManage ? (
+        {statusIsMutable && canEdit ? (
           <button
             aria-checked={isActive}
             aria-label={`${statusVerb} ${copy.label} ${name}`}
@@ -107,6 +109,11 @@ export function MetaEntityControls({
             </span>
             {isActive ? "Ativo" : "Pausado"}
           </button>
+        ) : statusIsMutable && action === undefined ? (
+          // Link público: selo fixo, nada que pareça clicável.
+          <span className={`event-chip${isActive ? "" : " warn"}`}>
+            {isActive ? "Ativo" : "Pausado"}
+          </span>
         ) : statusIsMutable ? (
           <span
             className={`meta-status-switch readonly${isActive ? " active" : ""}`}
@@ -200,7 +207,7 @@ export function MetaEntityControls({
             </PresentationMask>
           </p>
           <BackofficeActionForm
-            action={action}
+            action={action as BackofficeFormAction}
             className="meta-action-form"
             onSuccess={closeStatusDialog}
           >
@@ -271,7 +278,7 @@ export function MetaEntityControls({
             </PresentationMask>
           </p>
           <BackofficeActionForm
-            action={action}
+            action={action as BackofficeFormAction}
             className="meta-action-form"
             onSuccess={closeBudgetDialog}
           >

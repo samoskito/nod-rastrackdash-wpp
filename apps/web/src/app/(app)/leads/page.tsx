@@ -15,7 +15,6 @@ import {
 import Link from "next/link";
 import { PageBar } from "../../../components/page-bar";
 import { PresentationMask } from "../../../components/presentation-mask";
-import { formatDateTime } from "../../../lib/date-time";
 import { serverApiFetch } from "../../../lib/server-api";
 import {
   hasEditableLeadFilter,
@@ -25,6 +24,7 @@ import {
 } from "./lead-filter-params";
 import { LeadExportMenu } from "./lead-export-menu";
 import { LeadFilters } from "./lead-filters";
+import { LeadLabels, lastTouchLabel, lifecycleTone } from "./lead-list-parts";
 import { LeadsTableHead } from "./leads-table-head";
 
 type LeadsSearchParams = Record<string, string | string[] | undefined>;
@@ -153,27 +153,6 @@ function asStringParam(
 // Same labels as the exported spreadsheet (shared with the API).
 const lifecycleLabel = leadLifecycleLabel;
 
-function lifecycleTone(lead: LeadListItemDto): string {
-  if (lead.status === "lost") {
-    return " bad";
-  }
-
-  return lead.lastEventName ? "" : " warn";
-}
-
-function lastTouchLabel(value: string | null): string {
-  if (!value) {
-    return "-";
-  }
-
-  return formatDateTime(value, {
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    month: "2-digit",
-  });
-}
-
 const sourceLabel = leadSourceLabel;
 
 /** Header badge: says which people the number counts. */
@@ -221,20 +200,6 @@ function LeadIdentity({ lead }: { lead: LeadListItemDto }) {
         <span>{lead.phoneDisplay ?? lead.phoneHash}</span>
       </PresentationMask>
     </>
-  );
-}
-
-function LeadLabels({ labels }: { labels: string[] }) {
-  if (labels.length === 0) {
-    return null;
-  }
-
-  return (
-    <span className="lead-label-list">
-      {labels.map((label) => (
-        <small key={label}>{label}</small>
-      ))}
-    </span>
   );
 }
 

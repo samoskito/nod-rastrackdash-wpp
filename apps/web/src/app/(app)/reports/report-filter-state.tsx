@@ -86,7 +86,11 @@ const deferredCommitDelayMs = 800;
  * Canonical, shareable href: fixed param order, empty and default params
  * omitted, and no `page` so a new filter always starts on the first page.
  */
-export function reportFiltersHref(filters: ReportFilterValues): string {
+export function reportFiltersHref(
+  filters: ReportFilterValues,
+  basePath = "/reports",
+  keepParams: Record<string, string> = {},
+): string {
   const params = new URLSearchParams();
 
   for (const key of reportFilterKeys) {
@@ -109,8 +113,12 @@ export function reportFiltersHref(filters: ReportFilterValues): string {
     params.set(key, value);
   }
 
+  for (const [key, value] of Object.entries(keepParams)) {
+    params.set(key, value);
+  }
+
   const query = params.toString();
-  return query ? `/reports?${query}` : "/reports";
+  return query ? `${basePath}?${query}` : basePath;
 }
 
 /** The comparison is optional, so clearing both ends is a valid edit. */
@@ -149,6 +157,9 @@ export function committableReportFilters(
 
 type ReportFilterState = {
   applied: ReportFilterValues;
+  /** Href canônico de um conjunto de filtros, sob o caminho desta tela. */
+  hrefFor: (filters: ReportFilterValues) => string;
+  keepParams: Record<string, string>;
   fields: ReportFilterValues;
   isPending: boolean;
   statusMessage: string;
@@ -168,14 +179,21 @@ const ReportFilterContext = createContext<ReportFilterState | null>(null);
  */
 export function ReportFiltersProvider({
   applied,
+  basePath = "/reports",
   children,
+  keepParams,
 }: {
   applied: ReportFilterValues;
+  /** `/reports` no app; `/r/<token>/relatorios` no link público. */
+  basePath?: string;
   children: ReactNode;
+  /** Mantidos em toda navegação (link público: o ticket `k`). */
+  keepParams?: Record<string, string>;
 }) {
+  const keep = keepParams ?? {};
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
-  const appliedHref = reportFiltersHref(applied);
+  const appliedHref = reportFiltersHref(applied, basePath, keep);
   const appliedRef = useRef(applied);
   appliedRef.current = applied;
   // Local edits; the URL (props) is the source of truth once it lands.
@@ -243,6 +261,8 @@ export function ReportFiltersProvider({
 
     const href = reportFiltersHref(
       committableReportFilters(next, appliedRef.current),
+      basePath,
+      keep,
     );
 
     if (href === lastCommittedHrefRef.current) {
@@ -265,6 +285,8 @@ export function ReportFiltersProvider({
 
   const value: ReportFilterState = {
     applied,
+    hrefFor: (filters) => reportFiltersHref(filters, basePath, keep),
+    keepParams: keep,
     fields,
     isPending,
     statusMessage,
@@ -309,10 +331,13 @@ export function ReportHiddenFields({
 }: {
   rendered: readonly ReportFilterKey[];
 }) {
-  const { fields } = useReportFilters();
+  const { fields, keepParams } = useReportFilters();
 
   return (
     <>
+      {Object.entries(keepParams).map(([key, value]) => (
+        <input key={key} type="hidden" name={key} value={value} />
+      ))}
       {reportFilterKeys
         .filter((key) => !rendered.includes(key) && fields[key])
         .map((key) => (

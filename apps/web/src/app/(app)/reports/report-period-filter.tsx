@@ -5,14 +5,23 @@ import { useId } from "react";
 import { dateRangeStatus } from "../overview/overview-filters";
 import { ReportHiddenFields, useReportFilters } from "./report-filter-state";
 
-export function ReportPeriodFilter({ periodLabel }: { periodLabel: string }) {
+export function ReportPeriodFilter({
+  basePath = "/reports",
+  dateLimits,
+  periodLabel,
+}: {
+  basePath?: string;
+  /** Link público: primeiro e último dia que os campos de data aceitam. */
+  dateLimits?: { min: string; max: string };
+  periodLabel: string;
+}) {
   const { edit, fields, flush, submit } = useReportFilters();
   const dateErrorId = useId();
   const dateOrderInvalid =
     dateRangeStatus(fields.since, fields.until) === "order";
 
   return (
-    <form className="report-period-form" action="/reports" onSubmit={submit}>
+    <form className="report-period-form" action={basePath} onSubmit={submit}>
       <ReportHiddenFields rendered={["since", "until"]} />
       <div className="report-period-context">
         <CalendarRange aria-hidden="true" size={17} />
@@ -26,6 +35,8 @@ export function ReportPeriodFilter({ periodLabel }: { periodLabel: string }) {
           <span>Início</span>
           <input
             type="date"
+            min={dateLimits?.min}
+            max={dateLimits?.max}
             name="since"
             value={fields.since}
             onChange={(event) => edit({ since: event.currentTarget.value })}
@@ -36,6 +47,8 @@ export function ReportPeriodFilter({ periodLabel }: { periodLabel: string }) {
           <span>Fim</span>
           <input
             type="date"
+            min={dateLimits?.min}
+            max={dateLimits?.max}
             name="until"
             value={fields.until}
             aria-invalid={dateOrderInvalid ? "true" : undefined}

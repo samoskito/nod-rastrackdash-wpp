@@ -22,9 +22,14 @@ export function ReportAdPreview({
   adId,
   adName,
   previewUrl: rawPreviewUrl,
+  storedBase,
+  storedParams,
   thumbnailUrl: rawThumbnailUrl,
   thumbnailVersion,
 }: {
+  /** Link público: de onde a miniatura salva é servida. */
+  storedBase?: string;
+  storedParams?: Record<string, string>;
   adId?: string | null;
   adName: string;
   previewUrl?: string | null;
@@ -34,7 +39,12 @@ export function ReportAdPreview({
   // Persisted thumbnail (our API) first for the small image; a still-valid
   // high-res Meta URL first for the enlarged preview. Expired signed Meta
   // CDN URLs (oe=) are never rendered.
-  const storedSrc = storedCreativeThumbnailSrc(adId, thumbnailVersion);
+  const storedSrc = storedCreativeThumbnailSrc(
+    adId,
+    thumbnailVersion,
+    storedBase,
+    storedParams,
+  );
   const liveThumbnailUrl = liveCreativeImageUrl(rawThumbnailUrl);
   const livePreviewUrl = liveCreativeImageUrl(rawPreviewUrl);
   const thumbnailUrl = storedSrc ?? liveThumbnailUrl;

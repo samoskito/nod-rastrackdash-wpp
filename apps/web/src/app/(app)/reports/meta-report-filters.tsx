@@ -15,12 +15,15 @@ import { instanceLabel } from "../overview/overview-labels";
 import {
   ReportHiddenFields,
   comparisonRangeStatus,
-  reportFiltersHref,
   useReportFilters,
   type ReportFilterKey,
 } from "./report-filter-state";
 
 type MetaReportFiltersProps = {
+  /** `/reports` no app; `/r/<token>/relatorios` no link público. */
+  basePath?: string;
+  /** Link público: só busca por nome, escopo, status, veiculação e itens por página. */
+  readOnly?: boolean;
   /** Effective currency per ad account (badge in the account filter). */
   accountCurrencies?: Readonly<Record<string, CurrencyCode>>;
   assets: MetaAssetsDto | null;
@@ -118,10 +121,13 @@ function businessesFromReportingAccounts(
 export function MetaReportFilters({
   accountCurrencies,
   assets,
+  basePath = "/reports",
+  readOnly = false,
   whatsappInstances,
 }: MetaReportFiltersProps) {
   const {
     applied,
+    hrefFor,
     edit,
     fields,
     flush,
@@ -155,7 +161,7 @@ export function MetaReportFilters({
     comparisonRangeStatus(fields.compareSince, fields.compareUntil) === "order";
 
   // Limpar keeps the period, the view and the hierarchy drill-down.
-  const clearHref = reportFiltersHref({
+  const clearHref = hrefFor({
     ...applied,
     compareSince: "",
     compareUntil: "",
@@ -205,7 +211,7 @@ export function MetaReportFilters({
     <form
       className="report-filter-form"
       aria-label="Filtros Meta de relatórios"
-      action="/reports"
+      action={basePath}
       onSubmit={submit}
     >
       <ReportHiddenFields
@@ -218,6 +224,8 @@ export function MetaReportFilters({
         }
       />
       <div className="report-filter-primary">
+        {!readOnly ? (
+          <>
         {presentationMode ? (
           <span className="filter-control presentation-filter-placeholder">
             BM oculto
@@ -277,6 +285,8 @@ export function MetaReportFilters({
             ))}
           </select>
         )}
+          </>
+        ) : null}
         <input
           className="filter-control"
           name="nameContains"
@@ -374,6 +384,8 @@ export function MetaReportFilters({
                   ))}
                 </select>
               </label>
+              {!readOnly ? (
+                <>
               <label className="filter-field">
                 <span>Canal</span>
                 <select
@@ -427,6 +439,8 @@ export function MetaReportFilters({
                   </span>
                 ) : null}
               </label>
+                </>
+              ) : null}
               <label className="filter-field">
                 <span>Itens por página</span>
                 <select
