@@ -171,6 +171,15 @@ const observationExecutionStatuses = new Set<string>([
   "duplicate",
 ]);
 
+/**
+ * Public report link (masked contact): the search matches the name only, so
+ * it can never confirm a phone or e-mail.
+ */
+export type LeadListOptions = { searchScope?: "name" | "all" };
+
+/** "@", "＠" (largura total) e "﹫" (pequeno): nome com e-mail. */
+const NAME_SEARCH_EXCLUDED_MARKS = ["@", "＠", "﹫"] as const;
+
 @Injectable()
 export class LeadsService {
   constructor(
@@ -192,10 +201,11 @@ export class LeadsService {
   async listLeadsPage(
     workspaceId: string,
     query: LeadListQueryDto,
+    options: LeadListOptions = {},
   ): Promise<LeadListPageDto> {
     const page = query.page ?? 1;
     const pageSize = query.pageSize ?? query.limit ?? 50;
-    const buildWhere = await this.leadWhereBuilder(workspaceId, query);
+    const buildWhere = await this.leadWhereBuilder(workspaceId, query, options);
     const where = buildWhere(query.attribution);
 
     if (!where) {
@@ -354,7 +364,9 @@ export class LeadsService {
   private async leadWhereBuilder(
     workspaceId: string,
     query: Omit<LeadListQueryDto, "page" | "pageSize" | "limit">,
+    options: LeadListOptions = {},
   ) {
+    const nameOnlySearch = options.searchScope === "name";
     const whatsappInstanceId = query.whatsappInstanceId
       ? await this.requireWorkspaceInstance(
           workspaceId,
@@ -378,7 +390,9 @@ export class LeadsService {
     const eventLeadIds = query.eventName
       ? await this.leadIdsForEvent(workspaceId, query.eventName)
       : null;
-    const searchPhoneHash = this.phoneHashForSearch(query.search);
+    const searchPhoneHash = nameOnlySearch
+      ? undefined
+      : this.phoneHashForSearch(query.search);
     const attributionWhere = (attribution: LeadListQueryDto["attribution"]) =>
       attribution === "paid"
         ? {
@@ -406,14 +420,27 @@ export class LeadsService {
                 mode: "insensitive" as const,
               },
             },
-            {
-              phoneDisplay: {
-                contains: query.search,
-                mode: "insensitive" as const,
-              },
-            },
+            ...(nameOnlySearch
+              ? []
+              : [
+                  {
+                    phoneDisplay: {
+                      contains: query.search,
+                      mode: "insensitive" as const,
+                    },
+                  },
+                ]),
             ...(searchPhoneHash ? [{ phoneHash: searchPhoneHash }] : []),
           ],
+          // Link público mascarado: nome que é e-mail nunca casa, senão a
+          // contagem reconstruiria o e-mail letra por letra.
+          ...(nameOnlySearch
+            ? {
+                NOT: NAME_SEARCH_EXCLUDED_MARKS.map((mark) => ({
+                  name: { contains: mark },
+                })),
+              }
+            : {}),
         }
       : null;
     // Campaign/ad set/ad drill-downs follow the FIRST-contact attribution, the

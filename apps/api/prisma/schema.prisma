@@ -519,6 +519,7 @@ model Workspace {
   pipedriveConversionDedupes       PipedriveConversionDedupe[]
   opsAlertSettings                 WorkspaceOpsAlertSettings?
   opsAlertDeliveries               WorkspaceOpsAlertDelivery[]
+  reportLinks                      WorkspaceReportLink[]
 
   @@index([asaasCustomerId])
   @@index([operationalStatus])
@@ -2936,4 +2937,34 @@ model MetaLeadSubmission {
 
   @@index([workspaceId, leadId, metaCreatedAt])
   @@index([workspaceId, createdAt])
+}
+
+enum ReportLinkContactMode {
+  masked
+  full
+}
+
+/// Link público de relatório, só leitura e sem login, de UM workspace. Só o
+/// SHA-256 do segredo fica no banco.
+model WorkspaceReportLink {
+  id              String                @id @default(cuid())
+  workspaceId     String
+  name            String
+  tokenHash       String                @unique
+  tokenPrefix     String
+  passwordHash    String?
+  passwordVersion Int                   @default(1)
+  contactMode     ReportLinkContactMode @default(masked)
+  maxLookbackDays Int                   @default(90)
+  expiresAt       DateTime?
+  revokedAt       DateTime?
+  revokedByUserId String?
+  createdByUserId String?
+  lastUsedAt      DateTime?
+  createdAt       DateTime              @default(now())
+  updatedAt       DateTime              @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, revokedAt])
 }

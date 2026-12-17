@@ -79,6 +79,7 @@ const order = [
   "paymentCharge",
   "workspaceSubscription",
   "workspaceBillingProfile",
+  "workspaceReportLink",
   "workspaceInvite",
   "workspaceMember",
   "metaOAuthState",

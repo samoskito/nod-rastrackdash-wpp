@@ -357,6 +357,7 @@ function makeHarness(initialUsers: UserState[] = []) {
     "jobAttempt",
     "workspaceOpsAlertDelivery",
     "workspaceOpsAlertSettings",
+    "workspaceReportLink",
     "workspaceInvite",
   ]) {
     prisma[delegate] = {
@@ -1258,6 +1259,7 @@ describe("platform workspace access", () => {
       "kommoConversionRule",
       "kommoPipelineCatalog",
       "kommoConnection",
+      "workspaceReportLink",
     ]) {
       expect(harness.prisma[delegate].deleteMany).toHaveBeenCalledTimes(1);
       expect(harness.prisma[delegate].deleteMany).toHaveBeenCalledWith({

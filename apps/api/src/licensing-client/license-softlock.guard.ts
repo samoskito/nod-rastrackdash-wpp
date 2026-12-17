@@ -9,8 +9,15 @@ const READ_ONLY_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
  * Path prefixes reachable even while blocked: health checks, the license
  * status/activate endpoints themselves (so an operator can see why they're
  * locked and reactivate), and auth (so they can still sign in to see it).
+ * The public report link's password check is a sign-in too (no write): its
+ * reads pass like the logged screens, so only that exact route is listed.
  */
-const EXEMPT_PATH_PREFIXES = ["/health", "/license-client", "/auth"];
+const EXEMPT_PATH_PREFIXES = [
+  "/health",
+  "/license-client",
+  "/auth",
+  "/public/report-links/unlock",
+];
 
 /** How long the guard trusts a previous getLockState() lookup before re-checking. */
 const STATE_CACHE_TTL_MS = 60_000;

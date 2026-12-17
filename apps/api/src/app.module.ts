@@ -22,6 +22,7 @@ import { LeadsModule } from "./leads/leads.module";
 import { ManualConversionsModule } from "./leads/manual-conversions.module";
 import { LicenseClientModule } from "./licensing-client/license-client.module";
 import { OnboardingModule } from "./onboarding/onboarding.module";
+import { PublicReportLinksModule } from "./public-report-links/public-report-links.module";
 import { ReportingModule } from "./reporting/reporting.module";
 import { TemplateVersionModule } from "./template-version/template-version.module";
 import { WebhooksModule } from "./webhooks/webhooks.module";
@@ -51,6 +52,7 @@ import { PipedriveModule } from "./pipedrive/pipedrive.module";
     ManualConversionsModule,
     CrmModule,
     ReportingModule,
+    PublicReportLinksModule,
     WebhooksModule,
     OpsAlertsModule,
     LicenseClientModule,

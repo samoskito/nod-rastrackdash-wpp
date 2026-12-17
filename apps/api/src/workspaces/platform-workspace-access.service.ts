@@ -578,6 +578,7 @@ export class PlatformWorkspaceAccessService {
     await tx.jobAttempt.deleteMany({ where });
     await tx.workspaceOpsAlertDelivery.deleteMany({ where });
     await tx.workspaceOpsAlertSettings.deleteMany({ where });
+    await tx.workspaceReportLink.deleteMany({ where });
     await tx.authActionToken.deleteMany({ where });
     await tx.workspaceInvite.deleteMany({ where });
     await tx.workspaceMember.deleteMany({ where });

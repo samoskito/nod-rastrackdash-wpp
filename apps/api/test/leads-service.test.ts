@@ -659,6 +659,48 @@ describe("leads service", () => {
   });
 });
 
+describe("leads search scope (public report link)", () => {
+  function searchWhere(prisma: any) {
+    return prisma.lead.findMany.mock.calls.at(-1)[0].where.AND[0];
+  }
+
+  it("masked link: the name only, and never a name holding an e-mail", async () => {
+    const { prisma, service } = createHarness();
+
+    await service.listLeadsPage(
+      "workspace_1",
+      { search: "11987654321", pageSize: 25 },
+      { searchScope: "name" },
+    );
+
+    expect(searchWhere(prisma)).toEqual({
+      OR: [{ name: { contains: "11987654321", mode: "insensitive" } }],
+      NOT: [
+        { name: { contains: "@" } },
+        { name: { contains: "＠" } },
+        { name: { contains: "﹫" } },
+      ],
+    });
+  });
+
+  it("keeps the logged search unchanged (name, phone, no exclusion)", async () => {
+    const { prisma, service } = createHarness();
+
+    await service.listLeadsPage("workspace_1", {
+      search: "11987654321",
+      pageSize: 25,
+    });
+
+    expect(searchWhere(prisma)).toEqual({
+      OR: [
+        { name: { contains: "11987654321", mode: "insensitive" } },
+        { phoneDisplay: { contains: "11987654321", mode: "insensitive" } },
+        { phoneHash: expect.any(String) },
+      ],
+    });
+  });
+});
+
 describe("leads search filters", () => {
   function searchFilter(prisma: any) {
     const where = prisma.lead.findMany.mock.calls.at(-1)[0].where;

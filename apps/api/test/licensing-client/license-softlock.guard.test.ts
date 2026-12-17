@@ -170,6 +170,7 @@ describe("LicenseSoftlockGuard", () => {
     ["/license-client status", "/license-client/status"],
     ["/license-client activate", "/license-client/activate"],
     ["/auth", "/auth/login"],
+    ["report link password", "/public/report-links/unlock"],
   ])("exempts %s from the lock even when the license is blocked", async (_label, path) => {
     const service = fakeService({ state: blockedState() });
     const guard = new LicenseSoftlockGuard(service);
@@ -179,6 +180,19 @@ describe("LicenseSoftlockGuard", () => {
     ).resolves.toBe(true);
     expect(service.getLockState).not.toHaveBeenCalled();
   });
+
+  it.each(["/workspaces/current/report-links", "/public/report-links/leads"])(
+    "keeps POST %s locked while the license is blocked",
+    async (path) => {
+      const guard = new LicenseSoftlockGuard(
+        fakeService({ state: blockedState() }),
+      );
+
+      await expect(
+        guard.canActivate(makeContext({ method: "POST", path })),
+      ).rejects.toBeInstanceOf(HttpException);
+    },
+  );
 
   it("passes every mutating request when the guard is inert", async () => {
     const service = fakeService({ isInert: true, state: blockedState() });
