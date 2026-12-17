@@ -81,6 +81,7 @@ function attachWorkspaceDeleteConsumer(
     "webhookLog",
     "workspaceOpsAlertDelivery",
     "workspaceOpsAlertSettings",
+    "workspaceReportLink",
     "authActionToken",
     "workspaceInvite",
     "workspaceMember",
