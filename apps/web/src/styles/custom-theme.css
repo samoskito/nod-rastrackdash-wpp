@@ -1,0 +1,14 @@
+/*
+ * Arquivo de personalização do fork.
+ *
+ * Este é o único arquivo de estilo que o seu fork deve editar. O repositório
+ * oficial (RastrackDash) nunca vai alterá-lo depois desta versão, então o botão
+ * "Sync fork" do GitHub não dá conflito aqui. Ele é carregado por último, depois
+ * de todos os outros CSS, e por isso o que você escrever aqui vence.
+ *
+ * Exemplos (apague o comentário e use o que precisar):
+ *   @import "./themes/light.css";          (tema claro pronto; @import vai no topo)
+ *   :root { --accent-rgb: 37 99 235; }     (muda a cor de destaque)
+ *
+ * Guia completo: docs/CUSTOMIZATION.md, seção "Tema visual do fork".
+ */

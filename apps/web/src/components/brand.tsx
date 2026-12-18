@@ -32,9 +32,9 @@ export function BrandSymbol({
     >
       <defs>
         <linearGradient id={gradientId} x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#d4ff3f" />
-          <stop offset="0.55" stopColor="#3cf06c" />
-          <stop offset="1" stopColor="#12c25a" />
+          <stop offset="0" style={{ stopColor: "var(--logo-stop-1, #d4ff3f)" }} />
+          <stop offset="0.55" style={{ stopColor: "var(--logo-stop-2, #3cf06c)" }} />
+          <stop offset="1" style={{ stopColor: "var(--logo-stop-3, #12c25a)" }} />
         </linearGradient>
       </defs>
       <path

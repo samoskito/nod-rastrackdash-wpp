@@ -17,6 +17,8 @@ Resumo operacional:
 7. Aluno pediu para **atualizar** ou mudar variável/fluxo: siga a seção "Quando o aluno pedir para atualizar ou mudar algo" de [`docs/AI_AGENTS.md`](docs/AI_AGENTS.md) (CHANGELOG + notas + `environment.md` + `docs/setup/update.md`)
 
 Spec e plano: `docs/superpowers/`.
+
+Fork personalizado: se existir `docs/PERSONALIZACAO.md`, leia antes de atualizar ou mudar o visual.
 ## Notas de atualização para a comunidade
 
 Ao atualizar este produto, prepare também as notas no mesmo commit/PR do código. Leia [docs/RELEASE_NOTES_AI.md](docs/RELEASE_NOTES_AI.md) e use [docs/releases/TEMPLATE.json](docs/releases/TEMPLATE.json). Inclua benefício ao aluno, mudanças, correções, requisitos, guia com backup/migration/variáveis/preservação de customizações/verificação e recuperação. Sem versão definida, consolide em docs/releases/unreleased.json; não invente uma tag ou comprovação de teste. Marque incertezas PENDENTE: e nunca inclua segredos.

@@ -133,7 +133,7 @@
 .public-report-lock-form input:-webkit-autofill:hover,
 .public-report-lock-form input:-webkit-autofill:focus {
   -webkit-text-fill-color: var(--ink);
-  box-shadow: 0 0 0 1000px rgba(5, 8, 7, 0.96) inset;
+  box-shadow: 0 0 0 1000px rgb(var(--shadow-tint-rgb) / 0.96) inset;
   caret-color: var(--mint);
 }
 
@@ -227,7 +227,7 @@
 .public-lead-filters .public-lead-date input {
   width: 100%;
   padding-right: 12px;
-  background: rgba(5, 8, 7, 0.84);
+  background: rgb(var(--shade-rgb) / 0.84);
 }
 
 .public-lead-filters .public-lead-date input::-webkit-calendar-picker-indicator {

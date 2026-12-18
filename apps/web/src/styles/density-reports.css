@@ -67,7 +67,7 @@
   padding: 3px;
   border: 1px solid var(--glass-border);
   border-radius: 10px;
-  background: rgba(0, 0, 0, 0.28);
+  background: rgb(var(--shadow-rgb) / 0.28);
 }
 
 .report-strip .report-view-tabs a,
@@ -84,8 +84,8 @@
 
 .report-strip .report-view-tabs a.active,
 .report-strip .report-metric-tabs a.active {
-  background: rgba(66, 240, 168, 0.16);
-  box-shadow: inset 0 0 0 1px rgba(66, 240, 168, 0.45);
+  background: rgb(var(--accent-rgb) / 0.16);
+  box-shadow: inset 0 0 0 1px rgb(var(--accent-rgb) / 0.45);
   color: var(--ink);
 }
 
@@ -205,8 +205,8 @@
 }
 
 .report-strip .report-advanced-filters[open] > summary {
-  border-color: rgba(66, 240, 168, 0.45);
-  background: rgba(66, 240, 168, 0.08);
+  border-color: rgb(var(--accent-rgb) / 0.45);
+  background: rgb(var(--accent-rgb) / 0.08);
 }
 
 /* The advanced filters open as a panel under the strip, over the table. */
@@ -219,8 +219,8 @@
   padding: 4px 14px 10px;
   border: 1px solid var(--glass-border);
   border-radius: 14px;
-  background: rgba(12, 17, 16, 0.98);
-  box-shadow: 0 22px 48px -20px rgba(0, 0, 0, 0.85);
+  background: rgb(var(--shade-12-17-16-rgb) / 0.98);
+  box-shadow: 0 22px 48px -20px rgb(var(--shadow-rgb) / 0.85);
 }
 
 .report-strip .report-filter-advanced-grid {
@@ -288,9 +288,9 @@
 .report-inline-note {
   margin: 0;
   padding: 6px 12px;
-  border: 1px solid rgba(242, 193, 78, 0.28);
+  border: 1px solid rgb(var(--warning-rgb) / 0.28);
   border-radius: 10px;
-  background: rgba(242, 193, 78, 0.06);
+  background: rgb(var(--warning-rgb) / 0.06);
   color: var(--ink-soft);
   font-size: 12px;
   line-height: 1.45;
@@ -333,8 +333,8 @@
 .reports-page .report-table-scroll .report-total-body tr:last-child td {
   position: static;
   height: auto;
-  border-bottom: 1px solid rgba(66, 240, 168, 0.3);
-  background: rgba(66, 240, 168, 0.07);
+  border-bottom: 1px solid rgb(var(--accent-rgb) / 0.3);
+  background: rgb(var(--accent-rgb) / 0.07);
   color: var(--ink);
   font-weight: 800;
 }
@@ -371,7 +371,7 @@
   flex: 0 0 auto;
   margin: 0;
   border-radius: 999px;
-  background: linear-gradient(90deg, #17c883, var(--mint));
+  background: linear-gradient(90deg, var(--mint-strong), var(--mint));
 }
 
 .reports-page .report-roas-value {

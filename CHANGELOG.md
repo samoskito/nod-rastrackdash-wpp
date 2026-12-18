@@ -7,6 +7,10 @@ Version 1.0.0 was the initial public release of the `nod-rastrackdash-wpp` stude
 
 ## [Unreleased]
 
+### Added
+
+- Camada de tema para forks personalizados: as cores fixas dos estilos viraram tokens (`--accent-rgb`, `--veil-rgb`, `--ink` etc., declarados em `:root`) com os mesmos valores de antes, então o visual escuro padrão não muda. Novo `apps/web/src/styles/custom-theme.css` (carregado por último; o repositório oficial não o altera mais) e tema claro opcional em `apps/web/src/styles/themes/light.css`. Quem personaliza só por `custom-theme.css`, `apps/web/public/brand/` (`logo.svg`, `favicon.svg`) e `BRAND_*` usa o Sync fork sem conflito. Guia: [`docs/CUSTOMIZATION.md`](docs/CUSTOMIZATION.md) ("Tema visual do fork"). Nada a fazer para quem não personalizou o visual.
+
 ## [1.9.0] - 2026-12-17
 
 Upgrade notes for students: [`docs/releases/1.9.0.json`](docs/releases/1.9.0.json). **Migration: one additive migration (`20261217120000_workspace_report_link`). No mandatory variable (optional `PUBLIC_REPORT_PROXY_SECRET`).**

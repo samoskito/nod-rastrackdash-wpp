@@ -1,0 +1,162 @@
+/*
+ * Tema claro (opcional). Não é carregado por padrão.
+ * Para ativar no seu fork, ponha esta linha no TOPO de custom-theme.css:
+ *
+ *   @import "./themes/light.css";
+ *
+ * Ele só redefine os tokens do :root (veja o bloco "Camada de tema" em
+ * globals.css). Destaque e botões usam a cor de BRAND_PRIMARY_COLOR
+ * (--brand-primary). Se a sua cor não for o verde-azulado padrão (#0F766E),
+ * sobrescreva também --accent-rgb e --accent-strong-rgb em custom-theme.css,
+ * com os mesmos três números da sua cor (ex.: 37 99 235), depois do @import.
+ * Contraste do texto: AA (WCAG) conferido, veja docs/CUSTOMIZATION.md.
+ */
+:root {
+  --color-scheme: light;
+
+  /* Páginas e superfícies */
+  --graphite-950: #f3f6f5;
+  --graphite-900: #f8faf9;
+  --graphite-850: #ffffff;
+  --graphite-800: #eef2f1;
+  --graphite-700: #e2e8e6;
+  --graphite-600: #cbd5d1;
+  --surface: rgb(255 255 255 / 0.96);
+  --surface-2: rgb(255 255 255 / 0.98);
+  --surface-3: rgb(241 245 244 / 0.9);
+  --glass-panel: rgb(255 255 255 / 0.82);
+  --glass-dense: rgb(255 255 255 / 0.97);
+  --glass-border: rgb(15 23 42 / 0.12);
+  --glass-border-hover: rgb(15 23 42 / 0.22);
+  --glass-highlight: rgb(255 255 255 / 0.9);
+  --border: rgb(15 23 42 / 0.12);
+  --border-strong: rgb(var(--accent-rgb) / 0.45);
+  --shadow: 0 18px 44px -26px rgb(15 23 42 / 0.28);
+
+  /* Texto */
+  --ink: #0f172a;
+  --ink-soft: #334155;
+  --ink-muted: #475569;
+
+  /* Destaque (vem da marca) */
+  --brand-primary: #0f766e;
+  --mint: var(--brand-primary, #0f766e);
+  --mint-strong: color-mix(in srgb, var(--mint) 82%, #000);
+  --teal: #0f766e;
+  --accent-rgb: 15 118 110;
+  --accent-alt-rgb: 15 118 110;
+  --accent-strong-rgb: 17 94 89;
+  --accent-strong-alt-rgb: 17 94 89;
+  --teal-rgb: 15 118 110;
+  --teal-alt-rgb: 15 118 110;
+  --lime-rgb: 77 124 15;
+  --billing-accent: #0f766e;
+  --on-accent: #ffffff;
+  --on-accent-2: #ffffff;
+  --on-accent-3: #ffffff;
+
+  /* Semânticas (versões escuras para ler sobre fundo claro) */
+  --coral: #b42318;
+  --amber: #92600a;
+  --cyan: #0369a1;
+  --blue: #1d4ed8;
+  --danger-rgb: 180 35 24;
+  --danger-alt-rgb: 180 35 24;
+  --danger-alt-2-rgb: 180 35 24;
+  --danger-shade-rgb: 254 242 242;
+  --warning-rgb: 180 83 9;
+  --warning-alt-1-rgb: 180 83 9;
+  --warning-alt-2-rgb: 180 83 9;
+  --warning-alt-3-rgb: 180 83 9;
+  --warning-alt-4-rgb: 180 83 9;
+  --warning-alt-5-rgb: 180 83 9;
+  --warning-alt-6-rgb: 180 83 9;
+  --warning-alt-7-rgb: 180 83 9;
+  --warning-alt-8-rgb: 180 83 9;
+  --warning-alt-9-rgb: 180 83 9;
+  --warning-shade-rgb: 255 251 235;
+  --info-rgb: 3 105 161;
+  --info-alt-rgb: 3 105 161;
+  --info-alt-2-rgb: 29 78 216;
+  --blue-rgb: 29 78 216;
+  --blue-alt-rgb: 29 78 216;
+
+  /* Véus claros viram véus escuros; sombras ficam azul-acinzentadas */
+  --veil-rgb: 15 23 42;
+  --shadow-rgb: 15 23 42;
+  --shadow-tint-rgb: 15 23 42;
+  --muted-rgb: 71 85 105;
+  --muted-2-rgb: 71 85 105;
+  --muted-3-rgb: 100 116 139;
+  --muted-4-rgb: 71 85 105;
+  --line-rgb: 15 23 42;
+  --ink-rgb: 15 23 42;
+
+  /* Fundos que eram quase pretos viram branco */
+  --shade-rgb: 255 255 255;
+  --surface-rgb: 255 255 255;
+  --surface-base-rgb: 255 255 255;
+  --surface-raised-rgb: 241 245 244;
+  --shade-1-5-4-rgb: 255 255 255;
+  --shade-10-14-13-rgb: 255 255 255;
+  --shade-10-24-21-rgb: 248 250 249;
+  --shade-11-31-27-rgb: 241 245 244;
+  --shade-12-17-16-rgb: 255 255 255;
+  --shade-13-18-17-rgb: 255 255 255;
+  --shade-13-25-22-rgb: 248 250 249;
+  --shade-14-18-17-rgb: 255 255 255;
+  --shade-15-20-19-rgb: 255 255 255;
+  --shade-19-41-35-rgb: 241 245 244;
+  --shade-2-12-10-rgb: 255 255 255;
+  --shade-2-7-6-rgb: 255 255 255;
+  --shade-20-39-33-rgb: 241 245 244;
+  --shade-20-48-40-rgb: 241 245 244;
+  --shade-3-7-6-rgb: 255 255 255;
+  --shade-3-8-7-rgb: 255 255 255;
+  --shade-4-13-11-rgb: 255 255 255;
+  --shade-4-14-12-rgb: 255 255 255;
+  --shade-4-15-12-rgb: 255 255 255;
+  --shade-4-18-14-rgb: 248 250 249;
+  --shade-4-9-8-rgb: 255 255 255;
+  --shade-5-10-9-rgb: 255 255 255;
+  --shade-5-13-11-rgb: 255 255 255;
+  --shade-6-22-19-rgb: 248 250 249;
+  --shade-7-10-9-rgb: 255 255 255;
+  --shade-7-19-16-rgb: 248 250 249;
+  --shade-7-27-23-rgb: 241 245 244;
+  --shade-8-14-12-rgb: 255 255 255;
+  --shade-8-17-15-rgb: 255 255 255;
+  --shade-8-18-16-rgb: 255 255 255;
+  --shade-8-19-16-rgb: 248 250 249;
+  --shade-9-21-18-rgb: 248 250 249;
+  --shade-9-24-20-rgb: 248 250 249;
+  --solid-020706: #ffffff;
+  --solid-030504: #ffffff;
+  --solid-050b09: #ffffff;
+  --solid-070a09: #f3f6f5;
+  --solid-07110f: #ffffff;
+  --solid-111715: #ffffff;
+  --solid-1c2a25: #0f172a;
+
+  /* Textos coloridos soltos */
+  --tone-42c7f4: #0369a1;
+  --tone-5af5b6: #0f766e;
+  --tone-7295ff: #1d4ed8;
+  --tone-8ccef0: #0369a1;
+  --tone-93d2c6: #0f766e;
+  --tone-bfffe3: #0f766e;
+  --tone-e8c978: #92600a;
+  --tone-f5c76a: #92600a;
+  --tone-ff8a80: #b42318;
+  --tone-ff8f8f: #b42318;
+  --tone-ff9c94: #b42318;
+}
+
+/* Botões primários: cor da marca, texto branco. */
+.button.primary,
+.login-form button[type="submit"] {
+  border-color: transparent;
+  background: var(--brand-accent, var(--mint));
+  color: #ffffff;
+  box-shadow: 0 8px 20px -12px rgb(var(--accent-rgb) / 0.7);
+}

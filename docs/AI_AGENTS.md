@@ -91,6 +91,7 @@ Sem isso, a IA do aluno não tem como orientá-lo.
 
 Quando o aluno tem um fork com mudanças próprias (layout, cores, textos, logo, telas) e pede para atualizar, o objetivo é **trazer o código novo sem perder nada dele**. Siga esta ordem e não pule a confirmação.
 
+0. **Se existir `docs/PERSONALIZACAO.md`, leia antes** e preserve tudo o que está listado nele.
 1. **Leia antes de mexer.** Confirme o repositório do aluno (`origin`, o fork) e adicione o oficial como `upstream` (`https://github.com/samoskito/nod-rastrackdash-wpp.git`). Busque os dois (`git fetch origin upstream`).
 2. **Mostre ao aluno, em português simples, duas listas:**
    - o que **ele** personalizou: os commits e arquivos do fork que não existem na `upstream/main` (`git log upstream/main..origin/main`, `git diff --stat upstream/main...origin/main`);
@@ -112,6 +113,17 @@ Quando o aluno tem um fork com mudanças próprias (layout, cores, textos, logo,
 9. **Se algo quebrar depois do deploy:** volte o deploy para a branch de cópia e consulte a seção de recuperação das notas da versão. Não reinstale.
 
 O aluno pode pedir com o prompt pronto de `docs/setup/update.md` (seção "Fork com personalizações").
+
+## Personalizar o visual de um fork
+
+Quando o aluno pedir para mudar cores, tema (claro ou escuro), fonte, logo ou favicon do **fork dele**, mexa **somente** nestes quatro lugares. Assim o "Sync fork" do GitHub nunca dá conflito:
+
+1. `apps/web/src/styles/custom-theme.css`: redefina tokens `:root` (`--accent-rgb`, `--mint`, `--ink`, `--font-body` etc.), ative o tema claro com `@import "./themes/light.css";` no topo e declare `@font-face` de fonte própria (arquivos em `apps/web/public/brand/fonts/`).
+2. `apps/web/public/brand/`: `logo.svg` e `favicon.svg` (sempre com esses nomes).
+3. Variáveis `BRAND_*` na Vercel (`BRAND_LOGO_URL=/brand/logo.svg`, `BRAND_FAVICON_URL=/brand/favicon.svg`): só depois que os arquivos estiverem na `main` do fork.
+4. `docs/PERSONALIZACAO.md`: registre tudo o que foi feito (modelo em `docs/CUSTOMIZATION.md`).
+
+**Nunca edite** os CSS do repositório (`globals.css`, `layout-system.css`, `glass.css`, `crm.css`, `density-*.css`, `public-report.css`) nem remova o rodapé `RastrackDash · powered by PalmUP`. Detalhes e a lista de tokens: `docs/CUSTOMIZATION.md`, seção "Tema visual do fork".
 
 ## Prompt de partida (aluno cola na IA)
 

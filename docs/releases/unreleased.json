@@ -1,15 +1,15 @@
 {
   "version": "PENDENTE: versão definida pelo mantenedor",
-  "title": "PENDENTE: título da atualização",
-  "summary": "PENDENTE: benefício e impacto para o aluno",
-  "changes": "PENDENTE: novidades e melhorias incluídas",
+  "title": "Tema do painel por um único arquivo (forks sem conflito)",
+  "summary": "Quem personalizou o visual do fork (cores, tema claro, fonte, logo) agora faz tudo em um arquivo só, e o botão Sync fork do GitHub deixa de dar conflito.",
+  "changes": "As cores fixas dos estilos viraram tokens com os mesmos valores (o visual escuro padrão não muda). Novo arquivo apps/web/src/styles/custom-theme.css, carregado por último e nunca alterado pelo repositório oficial. Tema claro opcional em apps/web/src/styles/themes/light.css. Logo e favicon do fork em apps/web/public/brand/ (logo.svg, favicon.svg) com BRAND_LOGO_URL=/brand/logo.svg e BRAND_FAVICON_URL=/brand/favicon.svg.",
   "fixes": "",
-  "requirements": "PENDENTE: requisitos reais ou declaração de que não mudaram",
-  "upgradeGuide": "PENDENTE: preparar passos verificados\nBackup: informar cópia e cuidados aplicáveis.\nMigration: informar quais e a ordem, ou não se aplica.\nVariáveis de ambiente: informar nomes e finalidade, sem valores secretos.\nPreservação de customizações: preservar alterações locais do aluno.\nVerificação: informar verificações e resultado esperado.",
-  "rollback": "PENDENTE: procedimento de recuperação verificado e limitações",
+  "requirements": "Sem mudança de requisitos. Sem migration e sem variável nova obrigatória.",
+  "upgradeGuide": "Backup: o de sempre antes de atualizar.\nMigration: não se aplica.\nVariáveis de ambiente: nenhuma nova; BRAND_* continuam opcionais.\nPreservação de customizações: quem personalizou o visual editando os CSS do repositório pode ter conflito nesta atualização; depois dela, mova as personalizações para apps/web/src/styles/custom-theme.css (guia em docs/CUSTOMIZATION.md, Tema visual do fork) e registre em docs/PERSONALIZACAO.md. Quem usa só BRAND_* não precisa fazer nada.\nVerificação: abra o painel e confira que o visual está igual ao anterior.",
+  "rollback": "Volte o deploy do web para a versão anterior; não há migration.",
   "minVersion": null,
   "breakingChange": false,
-  "components": "BOTH",
+  "components": "WEB",
   "links": [],
   "tags": []
 }

@@ -47,6 +47,8 @@ Tudo isto já existe e continua valendo depois da atualização. Recriar qualque
 
 Se você fez um fork e mudou o visual ou textos **no código**, a atualização precisa juntar duas coisas: as suas personalizações e o código novo do repositório oficial. Faça com calma; é aqui que quem pula etapas perde o que personalizou.
 
+**Atalho: quem personalizou só por `custom-theme.css`, `public/brand/` e variáveis `BRAND_*` pode usar o Sync fork direto.** Se o seu fork só mexeu nesses lugares (veja [Tema visual do fork](../CUSTOMIZATION.md#tema-visual-do-fork-cores-fonte-claro-ou-escuro)), clique em **Update branch** e pronto, sem conflito; nunca clique em **Discard commits**. Se existir `docs/PERSONALIZACAO.md`, ele lista o que é seu. Os passos abaixo valem para quem também mexeu em outros arquivos de código.
+
 **Antes de tudo, prefira personalizar pela marca (`BRAND_*`).** Nome, logo, favicon e cor primária mudam por variável de ambiente, sem tocar no código (veja [`CUSTOMIZATION.md`](../CUSTOMIZATION.md)). O que é feito por variável **nunca** dá conflito na atualização. O que é feito no código pode dar.
 
 **1. Proteja o que você personalizou.** No seu fork, crie uma cópia da `main` antes de atualizar (no GitHub: seletor de branches → digite `backup/antes-da-atualizacao` → *Create branch*). Se algo der errado, é dessa cópia que você volta. Faça também o backup do PostgreSQL ([Antes de começar](#antes-de-começar-5-minutos)).
