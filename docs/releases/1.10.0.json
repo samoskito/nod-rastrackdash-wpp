@@ -1,0 +1,20 @@
+{
+  "version": "1.10.0",
+  "title": "Tema do painel por um único arquivo (forks sem conflito)",
+  "summary": "Quem personalizou o visual do fork (cores, tema claro, fonte, logo) agora faz tudo em um arquivo só, e o botão Sync fork do GitHub deixa de dar conflito.",
+  "changes": "As cores fixas dos estilos viraram tokens com os mesmos valores (o visual escuro padrão não muda). Novo arquivo apps/web/src/styles/custom-theme.css, carregado por último e nunca alterado pelo repositório oficial. Tema claro opcional em apps/web/src/styles/themes/light.css. Logo e favicon do fork em apps/web/public/brand/ (logo.svg, favicon.svg) com BRAND_LOGO_URL=/brand/logo.svg e BRAND_FAVICON_URL=/brand/favicon.svg.",
+  "fixes": "",
+  "requirements": "Sem mudança de requisitos. Sem migration e sem variável nova obrigatória.",
+  "upgradeGuide": "Backup: o de sempre antes de atualizar.\nMigration: não se aplica.\nVariáveis de ambiente: nenhuma nova; BRAND_* continuam opcionais.\nPreservação de customizações: quem personalizou o visual editando os CSS do repositório pode ter conflito nesta atualização; depois dela, mova as personalizações para apps/web/src/styles/custom-theme.css (guia em docs/CUSTOMIZATION.md, Tema visual do fork) e registre em docs/PERSONALIZACAO.md. Quem usa só BRAND_* não precisa fazer nada. Depois desta versão, quem personaliza só por custom-theme.css, apps/web/public/brand/ e BRAND_* atualiza pelo Sync fork do GitHub sem conflito; se o GitHub mostrar Discard commits, não clique: peça ao Claude/Codex seguindo \"Atualizar um fork personalizado\" em docs/AI_AGENTS.md.\nVerificação: abra o painel e confira que o visual está igual ao anterior.",
+  "rollback": "Volte o deploy do web para a versão anterior; não há migration.",
+  "minVersion": null,
+  "breakingChange": false,
+  "components": "WEB",
+  "links": [],
+  "tags": [
+    "visual",
+    "white-label",
+    "fork",
+    "tema"
+  ]
+}
