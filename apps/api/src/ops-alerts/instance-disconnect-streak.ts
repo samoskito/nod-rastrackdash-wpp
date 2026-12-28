@@ -69,6 +69,11 @@ export function classifyDisconnectReading(reading: {
     }
     return "ambiguous";
   }
+  // Stevo: só a resposta "Session not logged in" da própria instância. Chave
+  // recusada, servidor fora do ar ou resposta estranha: ambígua.
+  if (reading.provider === "stevo") {
+    return reading.status === "disconnected" ? "disconnected" : "ambiguous";
+  }
   return "ambiguous";
 }
 
@@ -112,8 +117,9 @@ export function disconnectStreakFromDetail(
   return isConfirmedDisconnectDetail(value) ? DISCONNECT_CONFIRMATIONS : 0;
 }
 
-export function disconnectAlertKey(whatsappInstanceId: string): string {
-  return `disconnect:${whatsappInstanceId}`;
+/** Id da conexão: WhatsappInstance, ou InboundWebhookConnection (Stevo). */
+export function disconnectAlertKey(connectionId: string): string {
+  return `disconnect:${connectionId}`;
 }
 
 /** Alerta de desconexão confirmado de uma conexão WhatsApp (tela do aluno). */
@@ -140,10 +146,10 @@ type DeliveryReader = {
 export async function readDisconnectAlertStates(
   client: DeliveryReader,
   workspaceId: string,
-  whatsappInstanceIds: readonly string[],
+  connectionIds: readonly string[],
 ): Promise<Map<string, WhatsappDisconnectAlertState>> {
   const states = new Map<string, WhatsappDisconnectAlertState>();
-  for (const id of whatsappInstanceIds) {
+  for (const id of connectionIds) {
     const alertKey = disconnectAlertKey(id);
     const last = await client.workspaceOpsAlertDelivery.findFirst({
       where: { workspaceId, alertKey },

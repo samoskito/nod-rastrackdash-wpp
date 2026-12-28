@@ -47,7 +47,14 @@ import {
   stevoApiErrorMessage,
   type StevoProfile,
 } from "./providers/stevo/stevo-api.adapter";
-import { encryptStevoApiKey } from "./providers/stevo/stevo-credentials";
+import {
+  decryptStevoApiKey,
+  encryptStevoApiKey,
+} from "./providers/stevo/stevo-credentials";
+import {
+  readDisconnectAlertStates,
+  type WhatsappDisconnectAlertState,
+} from "../ops-alerts/instance-disconnect-streak";
 import { UazapiConversionBridgeService } from "./uazapi-conversion-bridge.service";
 import {
   type BridgedWhatsappProvider,
@@ -277,7 +284,91 @@ export class InboundWebhookConnectionsService {
       },
     });
 
-    return connections.map((connection) => this.toDto(connection));
+    const alerts = await this.stevoDisconnectAlerts(workspaceId, connections);
+    return connections.map((connection) => ({
+      ...this.toDto(connection),
+      ...(alerts.has(connection.id)
+        ? { disconnectAlert: alerts.get(connection.id) }
+        : {}),
+    }));
+  }
+
+  /** Confirmed disconnects of the Stevo connections in use. */
+  private async stevoDisconnectAlerts(
+    workspaceId: string,
+    connections: ReadonlyArray<
+      Pick<PersistedInboundWebhookConnection, "id" | "provider" | "status">
+    >,
+  ): Promise<Map<string, WhatsappDisconnectAlertState>> {
+    const ids = connections
+      .filter(
+        (connection) =>
+          connection.provider === "stevo" &&
+          (connection.status === "production" ||
+            connection.status === "observation"),
+      )
+      .map((connection) => connection.id);
+    if (ids.length === 0) return new Map();
+    try {
+      return await readDisconnectAlertStates(
+        this.prisma as never,
+        workspaceId,
+        ids,
+      );
+    } catch {
+      // The notice is informative: the screen never fails because of it.
+      return new Map();
+    }
+  }
+
+  /**
+   * Alertas WhatsApp: status of a Stevo number, read from the instance itself.
+   * Only "Session not logged in" is a disconnect; any other error is thrown
+   * and never alerts.
+   */
+  async readStevoStatusForAlert(
+    workspaceId: string,
+    connectionId: string,
+  ): Promise<{
+    provider: "stevo";
+    status: "connected" | "disconnected";
+    providerStatus: string | null;
+  }> {
+    const connection = await this.prisma.inboundWebhookConnection.findFirst({
+      where: { id: connectionId, workspaceId, provider: "stevo", removedAt: null },
+      select: {
+        id: true,
+        workspaceId: true,
+        stevoServerUrl: true,
+        stevoApiKeyCiphertext: true,
+        stevoApiKeyIv: true,
+        stevoApiKeyTag: true,
+        stevoApiKeyKeyVersion: true,
+      },
+    });
+    const apiKey =
+      connection && this.encryption
+        ? decryptStevoApiKey(this.encryption, connection)
+        : null;
+    if (!this.stevoApi || !connection?.stevoServerUrl || !apiKey) {
+      throw new StevoApiError("stevo_unauthorized");
+    }
+    try {
+      await this.stevoApi.getProfile(connection.stevoServerUrl, apiKey);
+      return { provider: "stevo", status: "connected", providerStatus: null };
+    } catch (error) {
+      if (
+        error instanceof StevoApiError &&
+        error.code === "stevo_not_logged_in"
+      ) {
+        return {
+          provider: "stevo",
+          status: "disconnected",
+          providerStatus: "not_logged_in",
+        };
+      }
+      throw error;
+    }
   }
 
   async getOverview(
@@ -338,11 +429,18 @@ export class InboundWebhookConnectionsService {
           })
         : undefined;
 
+    const alert = (
+      await this.stevoDisconnectAlerts(workspaceId, [connection])
+    ).get(connection.id);
+
     return {
       ...(automationParserRelease !== undefined
         ? { automationParserRelease }
         : {}),
-      connection: this.toDto(connection),
+      connection: {
+        ...this.toDto(connection),
+        ...(alert ? { disconnectAlert: alert } : {}),
+      },
       counters: {
         eligibleRouted:
           countsByClassification.get("eligible_route_resolved") ?? 0,

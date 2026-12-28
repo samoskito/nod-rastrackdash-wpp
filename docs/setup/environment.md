@@ -524,7 +524,8 @@ e o que ainda não, está em
 | `DISCONNECT_ALERTS_ENABLED`, `DISCONNECT_ALERT_STREAK`, `DISCONNECT_ALERT_INTERVAL_MS` | Não (opcional) | Decisão sua | `.env` da API | Não |
 | `OPS_ALERT_WEBHOOK_URL` | Só se `DISCONNECT_ALERTS_ENABLED=true` | Webhook do seu Slack/Discord/etc. | `.env` local / env do serviço | **Sim** (trate a URL como sensível — permite postar no seu canal) |
 | `OPS_ALERT_UAZAPI_BASE_URL`, `OPS_ALERT_UAZAPI_TOKEN` (novas na Fase 6.1c) | Não (opcional) — só para a mensagem dos Alertas WhatsApp sair por WhatsApp. Sem elas o aviso de desconexão aparece só em Integrações | URL do servidor e token de uma instância Uazapi sua que envia o aviso | `.env` da API / env do serviço | `OPS_ALERT_UAZAPI_TOKEN` **sim** |
-| `OPS_ALERT_SCAN_INTERVAL_MS` (nova na Fase 6.1c) | Não (padrão 15 minutos; mínimo 60000): intervalo em que a API confere cada conexão Uazapi BYO e WAHA para o aviso de WhatsApp desconectado | Decisão sua | `.env` da API | Não |
+| `OPS_ALERT_STEVO_SERVER_URL`, `OPS_ALERT_STEVO_API_KEY` | Não (opcional) — o mesmo aviso, saindo por uma instância Stevo sua. Se a Uazapi acima estiver configurada, ela é usada | Stevo: Instâncias → o número que envia → Visão geral → Dados para integração | `.env` da API / env do serviço da API | `OPS_ALERT_STEVO_API_KEY` **sim** |
+| `OPS_ALERT_SCAN_INTERVAL_MS` (nova na Fase 6.1c) | Não (padrão 15 minutos; mínimo 60000): intervalo em que a API confere cada conexão Uazapi BYO, WAHA e Stevo para o aviso de WhatsApp desconectado | Decisão sua | `.env` da API | Não |
 | `WPPTRACK_WEB_PROVIDER_STATUS_TIMEOUT_MS` | Não (padrão 2000) | Decisão sua: tempo máximo, em milissegundos, de cada leitura de status ou de atividade das conexões em Integrações | env do serviço da **WEB** | Não |
 
 **Alerta de desconexão por conexão (Fase 6.1c):** a API confere cada conexão

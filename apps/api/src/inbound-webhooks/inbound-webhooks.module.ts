@@ -129,6 +129,7 @@ import { StevoReceivedEventsService } from "./stevo-received-events.service";
     InboundWebhookProductionIntakeService,
     InboundWebhookProductionQueueService,
     InboundWebhookParserRegistry,
+    StevoApiAdapter,
     UazapiConversionBridgeService,
     UazapiProviderConversionService,
   ],

@@ -4,11 +4,14 @@ import { normalizePhoneIdentity } from "../../../common/phone/phone-identity";
 /**
  * Stevo, API Alternativa / SM v2 (https://docs.stevo.chat). Cada instancia tem
  * o proprio servidor e a propria API Key (card "Dados para integracao" da
- * instancia). So leitura, com a API Key no header `apikey`:
+ * instancia). API Key no header `apikey`:
  *
  *   GET <serverUrl>/instance/profile  -> jid, number, profileName (400
  *                                        "Session not logged in" desconectada)
  *   GET <serverUrl>/label/list        -> etiquetas da instancia (id -> nome)
+ *   POST <serverUrl>/send/text        -> texto {number, text}; usado so nos
+ *                                        Alertas WhatsApp, pela instancia do
+ *                                        ambiente da API, nunca a do cliente
  *
  * O host vem do cliente, entao so e aceito https num dominio permitido
  * (padrao `.stevo.chat`; STEVO_ALLOWED_HOST_SUFFIXES amplia), sem redirect,
@@ -217,18 +220,50 @@ export class StevoApiAdapter {
     return readStevoLabels(await this.get(serverUrl, "/label/list", apiKey));
   }
 
+  /** Operational alert only. Throws StevoApiError when it was not accepted. */
+  async sendText(
+    serverUrl: string,
+    apiKey: string,
+    number: string,
+    message: string,
+  ): Promise<void> {
+    await this.request(serverUrl, "/send/text", apiKey, {
+      number,
+      text: message,
+    });
+  }
+
   private async get(
     serverUrl: string,
     path: string,
     apiKey: string,
   ): Promise<unknown> {
+    const raw = await this.request(serverUrl, path, apiKey);
+    try {
+      return JSON.parse(raw) as unknown;
+    } catch {
+      throw new StevoApiError("stevo_invalid_response");
+    }
+  }
+
+  private async request(
+    serverUrl: string,
+    path: string,
+    apiKey: string,
+    body?: Record<string, string>,
+  ): Promise<string> {
     const origin = normalizeStevoServerUrl(serverUrl, allowedStevoHostSuffixes());
     if (!origin) throw new StevoApiError("stevo_server_url_invalid");
     let response: Response;
     try {
       response = await this.fetchImpl(new URL(path, origin), {
-        method: "GET",
-        headers: { apikey: apiKey, Accept: "application/json" },
+        method: body ? "POST" : "GET",
+        headers: {
+          apikey: apiKey,
+          Accept: "application/json",
+          ...(body ? { "Content-Type": "application/json" } : {}),
+        },
+        ...(body ? { body: JSON.stringify(body) } : {}),
         redirect: "error",
         signal: AbortSignal.timeout(TIMEOUT_MS),
       });
@@ -249,10 +284,6 @@ export class StevoApiAdapter {
       throw new StevoApiError("stevo_not_logged_in");
     }
     if (!response.ok) throw new StevoApiError("stevo_transport");
-    try {
-      return JSON.parse(raw) as unknown;
-    } catch {
-      throw new StevoApiError("stevo_invalid_response");
-    }
+    return raw;
   }
 }

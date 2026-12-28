@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { whatsappDisconnectAlertText } from "../src/app/(app)/integrations/whatsapp-disconnect-alert";
+import {
+  stevoDisconnectAlertText,
+  whatsappDisconnectAlertText,
+} from "../src/app/(app)/integrations/whatsapp-disconnect-alert";
 
 /**
  * Fase 6.1c (porte do SaaS #63): aviso de desconexão confirmada na tela de
@@ -54,5 +57,14 @@ describe("aviso de WhatsApp desconectado", () => {
       disconnectAlert: alert,
     })!;
     expect(text).toMatch(/26\/10\/2026,? 12:30/u);
+  });
+});
+
+describe("Stevo: aviso no card da conexão", () => {
+  it("só aparece com a queda confirmada e diz onde reconectar", () => {
+    expect(stevoDisconnectAlertText(null)).toBeNull();
+    const text = stevoDisconnectAlertText(alert, fixed)!;
+    expect(text).toContain("desconectado desde 26/10/2026, 12:30");
+    expect(text).toContain("painel da Stevo");
   });
 });

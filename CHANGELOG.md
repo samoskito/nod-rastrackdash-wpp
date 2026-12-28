@@ -7,6 +7,15 @@ Version 1.0.0 was the initial public release of the `nod-rastrackdash-wpp` stude
 
 ## [Unreleased]
 
+## [1.12.0] - 2026-12-28
+
+Upgrade notes for students: [`docs/releases/1.12.0.json`](docs/releases/1.12.0.json). **No migration. No mandatory variable (optional `OPS_ALERT_STEVO_SERVER_URL` and `OPS_ALERT_STEVO_API_KEY`).**
+
+### Added
+
+- Stevo: número desconectado aparece como **Desconectado** em **Integrações** e entra nos **Alertas WhatsApp**, depois de duas conferências seguidas.
+- Alertas WhatsApp: o aviso pode sair por uma instância Stevo própria; a tela avisa quando falta configurar o número que envia.
+
 ## [1.11.1] - 2026-12-28
 
 Upgrade notes for students: [`docs/releases/1.11.1.json`](docs/releases/1.11.1.json). **No migration. No new variable.**

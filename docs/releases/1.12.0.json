@@ -1,0 +1,20 @@
+{
+  "version": "1.12.0",
+  "title": "Aviso quando o WhatsApp da Stevo desconecta",
+  "summary": "A plataforma agora confere os números conectados pela Stevo. Se um deles cair, a conexão mostra Desconectado em Integrações e um aviso pode ser enviado aos telefones cadastrados em Alertas WhatsApp.",
+  "changes": "Cada número da Stevo é conferido no mesmo intervalo dos demais (15 minutos por padrão). O aviso sai depois de duas conferências seguidas com o número desconectado e some quando ele volta.\nO card da Stevo em Integrações mostra o selo Desconectado, desde quando, e o que fazer.\nO aviso no WhatsApp pode sair por uma instância Stevo sua. Quem já envia pela Uazapi não precisa mudar nada.\nEm Configurações, Alertas WhatsApp, a tela avisa quando falta configurar o número que envia.",
+  "fixes": "Nenhuma correção nesta versão.",
+  "requirements": "Mesmas versões de Node, PostgreSQL e Redis. Duas variáveis novas e opcionais na API: OPS_ALERT_STEVO_SERVER_URL e OPS_ALERT_STEVO_API_KEY. A API e o web precisam ser atualizados juntos.",
+  "upgradeGuide": "Migration: nenhuma.\nVariáveis de ambiente: opcionais. Para enviar o aviso pela Stevo, preencha OPS_ALERT_STEVO_SERVER_URL e OPS_ALERT_STEVO_API_KEY na API com os dados de um número seu, não o do cliente, e reinicie a API. O número que caiu não consegue avisar.\nPreservação de customizações: atualize pelo Sync fork ou com git pull/merge do main, sem descartar as suas alterações. Se o seu fork tem visual próprio, siga Fork com personalizações em docs/setup/update.md. Marca, footer e licença não mudam.\nVerificação: em cada cliente, abra Configurações, Alertas WhatsApp, cadastre os telefones, deixe Desconexão da instância WhatsApp marcada e salve. O guia está em docs/setup/stevo.md.",
+  "rollback": "Para voltar, faça o deploy da versão 1.11.1 na API e no web. Não há migration para desfazer. Limitação: na 1.11.1 a queda de um número da Stevo não gera aviso.",
+  "minVersion": null,
+  "breakingChange": false,
+  "components": "BOTH",
+  "links": [],
+  "tags": [
+    "stevo",
+    "whatsapp",
+    "alertas",
+    "integracoes"
+  ]
+}

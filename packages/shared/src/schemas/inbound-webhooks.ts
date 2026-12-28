@@ -470,6 +470,11 @@ export const inboundWebhookConnectionSchema = z.object({
       profileName: z.string().max(160).nullable(),
     })
     .optional(),
+  /** Stevo: disconnect confirmed by 2 status readings in a row. */
+  disconnectAlert: z
+    .object({ confirmedAt: dateTimeSchema, lastCheckedAt: dateTimeSchema })
+    .nullable()
+    .optional(),
   createdAt: dateTimeSchema,
   updatedAt: dateTimeSchema,
   /** Só em conexões Meta Cloud; ausente ou null nos demais provedores. */

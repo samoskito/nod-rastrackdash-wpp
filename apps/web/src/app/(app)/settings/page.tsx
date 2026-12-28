@@ -1323,8 +1323,8 @@ export default async function SettingsPage() {
           <div className="settings-domain-title">
             <h2 id="settings-ops-alerts-title">Alertas WhatsApp</h2>
             <HelpTip label="Sobre os alertas WhatsApp">
-              Aviso no celular se a instância NOD desconectar ou o webhook ficar
-              sem entrega.
+              Aviso no celular se um número da Uazapi, da WAHA ou da Stevo
+              desconectar, ou se o webhook ficar sem entrega.
             </HelpTip>
           </div>
           <span
@@ -1359,6 +1359,12 @@ export default async function SettingsPage() {
                   type="hidden"
                   value={opsAlertSettings.workspaceId}
                 />
+                {opsAlertSettings.settings?.senderConfigured === false ? (
+                  <p className="action-note warn">
+                    Falta configurar na API o número que envia o aviso. Até lá,
+                    a desconexão aparece só em Integrações.
+                  </p>
+                ) : null}
                 <label className="ops-alert-toggle">
                   <span className="ops-alert-toggle-copy">
                     <span className="field-label">Ativar alertas</span>

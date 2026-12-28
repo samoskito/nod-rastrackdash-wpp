@@ -38,6 +38,8 @@ export const workspaceOpsAlertSettingsInputSchema = z
 
 export const workspaceOpsAlertSettingsSchema = z.object({
   id: z.string().nullable(),
+  /** False: no number is set to send, the alert only shows on the screen. */
+  senderConfigured: z.boolean().optional(),
   workspaceId: z.string(),
   enabled: z.boolean(),
   alertPhonesE164: z.array(z.string()),

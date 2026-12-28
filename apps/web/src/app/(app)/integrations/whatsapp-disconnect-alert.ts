@@ -19,6 +19,15 @@ export function whatsappDisconnectAlertText(
   return `WhatsApp desconectado desde ${formatDateTime(alert.confirmedAt)}: o status do provedor confirmou a desconexão em 2 leituras seguidas. Enquanto isso, as conversas deste número não chegam. Reconecte o número ${panel} e use “Testar” para conferir.`;
 }
 
+/** Stevo: same confirmed alert, shown on the connection card. */
+export function stevoDisconnectAlertText(
+  alert: { confirmedAt: string } | null | undefined,
+  formatDateTime: (iso: string) => string = defaultFormat,
+): string | null {
+  if (!alert) return null;
+  return `WhatsApp desconectado desde ${formatDateTime(alert.confirmedAt)}. Enquanto isso, as conversas deste número não chegam. Reconecte o número no painel da Stevo; este aviso some na próxima conferência.`;
+}
+
 function defaultFormat(iso: string): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return iso;

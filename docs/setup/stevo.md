@@ -54,6 +54,17 @@ Depois de conectar a Meta do cliente (a BM dona do anúncio), faça um **clique 
 
 Conexões criadas na versão 1.11.0 podem estar **Em observação**: abra a conexão e clique em **Ativar envio** uma vez.
 
+## Aviso de conexão caída
+
+A plataforma confere cada número da Stevo a cada 15 minutos. Depois de duas conferências seguidas com o número desconectado, a conexão mostra **Desconectado** em Integrações. O aviso some quando o número volta.
+
+Para receber também no WhatsApp:
+
+1. Na API, preencha `OPS_ALERT_STEVO_SERVER_URL` e `OPS_ALERT_STEVO_API_KEY` com o Servidor e a API Key de um número **seu**, que vai enviar os avisos, e reinicie a API. Não use o número do cliente: se ele cair, não consegue avisar. Quem já usa `OPS_ALERT_UAZAPI_*` não precisa mudar nada.
+2. Em **Configurações → Alertas WhatsApp** de cada cliente, cadastre os telefones que recebem, deixe **Desconexão da instância WhatsApp** marcada e clique em **Salvar alertas**.
+
+Uma API Key trocada ou o servidor da Stevo fora do ar não geram esse aviso. O evento `CONNECTION` do webhook não é necessário.
+
 ## O que a plataforma lê
 
 - **Mensagens recebidas**: com anúncio (CTWA), o lead entra atribuído ao anúncio. O anúncio é lido em qualquer tipo de mensagem (texto, imagem, vídeo...). Vale o primeiro anúncio de cada contato.

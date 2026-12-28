@@ -51,6 +51,7 @@ import {
 } from "./inbound-webhook-labels";
 import { UnnichatEntrySetupPanel } from "./unnichat-setup";
 import { RoichatSetupPanel } from "./roichat-setup";
+import { stevoDisconnectAlertText } from "./whatsapp-disconnect-alert";
 import {
   StevoReceivedEvents,
   type StevoEventsActions,
@@ -723,6 +724,9 @@ export function InboundWebhookPanel({
                     </div>
                   </div>
                   <div className="inbound-connection-health">
+                    {connection.disconnectAlert ? (
+                      <span className="event-chip bad">Desconectado</span>
+                    ) : null}
                     {connection.provider === "stevo" &&
                     connection.status === "observation" ? (
                       <span className="event-chip neutral">Em observação</span>
@@ -744,6 +748,14 @@ export function InboundWebhookPanel({
                 </summary>
 
                 <div className="inbound-connection-body">
+                  {stevoDisconnectAlertText(connection.disconnectAlert) ? (
+                    <p
+                      className="action-note warn whatsapp-disconnect-alert"
+                      role="alert"
+                    >
+                      {stevoDisconnectAlertText(connection.disconnectAlert)}
+                    </p>
+                  ) : null}
                   {connection.status === "production" ? (
                     <div className="feedback-banner success" role="status">
                       <Send size={16} aria-hidden="true" />

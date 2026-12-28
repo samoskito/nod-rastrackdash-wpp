@@ -4,6 +4,7 @@ import {
   type WorkspaceOpsAlertSettingsInput,
 } from "@wpptrack/shared";
 import { PrismaService } from "../common/prisma/prisma.service";
+import { InboundWebhookConnectionsService } from "../inbound-webhooks/inbound-webhook-connections.service";
 import { WhatsappConnectionsService } from "../integrations/whatsapp-providers/whatsapp-connections.service";
 import { LicenseClientService } from "../licensing-client/license-client.service";
 import { OpsAlertNotifier } from "./ops-alert.notifier";
@@ -20,6 +21,19 @@ import {
 } from "./instance-disconnect-streak";
 
 type ScanResult = { checked: number; notified: number; skipped: number };
+
+/** One connection to check: a WhatsApp instance or a Stevo connection. */
+type DisconnectTarget = {
+  id: string;
+  workspaceId: string;
+  label: string;
+  panel: string;
+  read: () => Promise<{
+    provider: string;
+    status: string;
+    providerStatus: string | null;
+  }>;
+};
 
 type AlertSetting = {
   workspaceId: string;
@@ -43,6 +57,9 @@ export class OpsAlertService {
     @Optional()
     @Inject(LicenseClientService)
     private readonly license?: LicenseClientService,
+    @Optional()
+    @Inject(InboundWebhookConnectionsService)
+    private readonly inboundConnections?: InboundWebhookConnectionsService,
   ) {}
 
   async getSettings(workspaceId: string) {
@@ -96,16 +113,20 @@ export class OpsAlertService {
       updatedAt: Date;
     } | null,
   ) {
+    // Without a sender the alert only shows in Integrações: the screen says so.
+    const senderConfigured = this.notifier.isConfigured();
     return workspaceOpsAlertSettingsSchema.parse(
       settings
         ? {
             ...settings,
+            senderConfigured,
             alertPhoneE164: settings.alertPhonesE164[0] ?? null,
             createdAt: settings.createdAt.toISOString(),
             updatedAt: settings.updatedAt.toISOString(),
           }
         : {
             id: null,
+            senderConfigured,
             workspaceId,
             enabled: false,
             alertPhonesE164: [],
@@ -156,8 +177,8 @@ export class OpsAlertService {
 
   /**
    * Fase 6.1c (porte do SaaS #63): confere o status de cada conexão Uazapi
-   * BYO e WAHA ativa pela API de status do próprio provedor (URL do servidor
-   * + token do aluno). O alerta só vale depois de DISCONNECT_CONFIRMATIONS
+   * BYO, WAHA e Stevo ativa pela API de status do próprio provedor (URL do
+   * servidor + token do aluno). O alerta só vale depois de DISCONNECT_CONFIRMATIONS
    * leituras seguidas de "desconectado"; ele aparece na tela de Integrações
    * mesmo sem telefone de alerta. A mensagem no WhatsApp só sai com os
    * alertas ligados no workspace, telefone cadastrado e licença utilizável.
@@ -166,22 +187,7 @@ export class OpsAlertService {
     result: ScanResult,
     now: Date,
   ): Promise<void> {
-    if (!this.whatsappConnections) return;
-    const instances = await this.prisma.whatsappInstance.findMany({
-      where: {
-        status: "active",
-        provider: { in: [...DISCONNECT_ALERT_PROVIDERS] },
-        configEncrypted: { not: null },
-        workspace: { operationalStatus: "active" },
-      },
-      select: {
-        id: true,
-        name: true,
-        displayName: true,
-        workspaceId: true,
-      },
-      orderBy: [{ workspaceId: "asc" }, { id: "asc" }],
-    });
+    const instances = await this.disconnectTargets();
     if (instances.length === 0) return;
     const settings = new Map<string, AlertSetting>(
       (
@@ -206,10 +212,7 @@ export class OpsAlertService {
         providerStatus: string | null;
       };
       try {
-        reading = await this.whatsappConnections.readConnectionStatusForAlert(
-          instance.workspaceId,
-          instance.id,
-        );
+        reading = await instance.read();
       } catch {
         // Erro ao ler o status não é prova de desconexão: nunca alerta.
         this.logger.warn(
@@ -271,15 +274,66 @@ export class OpsAlertService {
         }
         continue;
       }
-      const label = instance.displayName?.trim() || instance.name;
       await this.notify(
         setting,
         alertKey,
-        `[WppTrack] WhatsApp desconectado no workspace "${setting.workspace.name}" (conexão "${label}"). Reconecte no painel do seu provedor e confira em Integrações.`,
+        `[WppTrack] WhatsApp desconectado no workspace "${setting.workspace.name}" (conexão "${instance.label}"). Reconecte no painel ${instance.panel} e confira em Integrações.`,
         result,
         now,
       );
     }
+  }
+
+  /** Uazapi BYO and WAHA instances, then the Stevo connections in use. */
+  private async disconnectTargets(): Promise<DisconnectTarget[]> {
+    const targets: DisconnectTarget[] = [];
+    const whatsapp = this.whatsappConnections;
+    if (whatsapp) {
+      const instances = await this.prisma.whatsappInstance.findMany({
+        where: {
+          status: "active",
+          provider: { in: [...DISCONNECT_ALERT_PROVIDERS] },
+          configEncrypted: { not: null },
+          workspace: { operationalStatus: "active" },
+        },
+        select: { id: true, name: true, displayName: true, workspaceId: true },
+        orderBy: [{ workspaceId: "asc" }, { id: "asc" }],
+      });
+      for (const item of instances) {
+        targets.push({
+          id: item.id,
+          workspaceId: item.workspaceId,
+          label: item.displayName?.trim() || item.name,
+          panel: "do seu provedor",
+          read: () =>
+            whatsapp.readConnectionStatusForAlert(item.workspaceId, item.id),
+        });
+      }
+    }
+    const inbound = this.inboundConnections;
+    if (inbound) {
+      const connections = await this.prisma.inboundWebhookConnection.findMany({
+        where: {
+          provider: "stevo",
+          removedAt: null,
+          status: { in: ["production", "observation"] },
+          stevoApiKeyCiphertext: { not: null },
+          workspace: { operationalStatus: "active" },
+        },
+        select: { id: true, displayName: true, workspaceId: true },
+        orderBy: [{ workspaceId: "asc" }, { id: "asc" }],
+      });
+      for (const item of connections) {
+        targets.push({
+          id: item.id,
+          workspaceId: item.workspaceId,
+          label: item.displayName,
+          panel: "da Stevo",
+          read: () => inbound.readStevoStatusForAlert(item.workspaceId, item.id),
+        });
+      }
+    }
+    return targets;
   }
 
   private async lastDelivery(workspaceId: string, alertKey: string) {
