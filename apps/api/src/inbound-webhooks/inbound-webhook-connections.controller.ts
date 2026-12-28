@@ -7,6 +7,8 @@ import {
   Get,
   HttpCode,
   Inject,
+  NotFoundException,
+  Optional,
   Param,
   Post,
   Put,
@@ -26,6 +28,7 @@ import { WorkspacesService } from "../workspaces/workspaces.service";
 import { InboundConversionAutomationIngestionService } from "./inbound-conversion-automation-ingestion.service";
 import { InboundWebhookConnectionsService } from "./inbound-webhook-connections.service";
 import { InboundWebhookChannelRoutesService } from "./inbound-webhook-channel-routes.service";
+import { StevoReceivedEventsService } from "./stevo-received-events.service";
 
 @Controller("integrations/inbound-webhooks")
 export class InboundWebhookConnectionsController {
@@ -39,7 +42,59 @@ export class InboundWebhookConnectionsController {
     private readonly channelRoutesService: InboundWebhookChannelRoutesService,
     @Inject(InboundConversionAutomationIngestionService)
     private readonly conversionAutomation: InboundConversionAutomationIngestionService,
+    @Optional()
+    @Inject(StevoReceivedEventsService)
+    private readonly stevoEventsService?: StevoReceivedEventsService,
   ) {}
+
+  private get stevoEvents(): StevoReceivedEventsService {
+    if (!this.stevoEventsService) {
+      throw new NotFoundException("Eventos da Stevo indisponíveis");
+    }
+    return this.stevoEventsService;
+  }
+
+  /** Stevo: "Eventos recebidos" da conexão (sem o conteúdo). */
+  @Get(":connectionId/stevo/events")
+  async listStevoEvents(
+    @AuthToken() refreshToken: string,
+    @Param("connectionId") connectionId: string,
+  ) {
+    const { workspaceId } = await this.getCurrentWorkspaceContext(refreshToken);
+
+    return this.stevoEvents.list(workspaceId, connectionId);
+  }
+
+  @Get(":connectionId/stevo/events/:deliveryId/payload")
+  async getStevoEventPayload(
+    @AuthToken() refreshToken: string,
+    @Param("connectionId") connectionId: string,
+    @Param("deliveryId") deliveryId: string,
+  ) {
+    const context = await this.requireManager(refreshToken);
+
+    return this.stevoEvents.payload(
+      context.workspaceId,
+      connectionId,
+      deliveryId,
+    );
+  }
+
+  @Delete(":connectionId/stevo/events/:deliveryId")
+  async eraseStevoEvent(
+    @AuthToken() refreshToken: string,
+    @Param("connectionId") connectionId: string,
+    @Param("deliveryId") deliveryId: string,
+  ) {
+    const context = await this.requireManager(refreshToken);
+
+    return this.stevoEvents.erase(
+      context.workspaceId,
+      connectionId,
+      deliveryId,
+      context.userId,
+    );
+  }
 
   @Get()
   async listConnections(@AuthToken() refreshToken: string) {

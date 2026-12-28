@@ -58,6 +58,7 @@ import type {
 import { PrismaService } from "../common/prisma/prisma.service";
 import { RUNTIME_ENV, type RuntimeEnv } from "../common/runtime/runtime.module";
 import { parseInboundWebhooksConfig } from "../config/deployment-config";
+import { startsInObservation } from "../inbound-webhooks/production-direct";
 import {
   applyInboundWebhookChannelStatus,
   applyInboundWebhookConnectionStatus,
@@ -905,7 +906,14 @@ export class ProviderConversionRulesService {
             !isPaytAutomation &&
             !webhookRule &&
             connection &&
-            !["umbler", "uazapi", "unnichat", "roichat", "gohighlevel"].includes(
+            ![
+              "umbler",
+              "uazapi",
+              "unnichat",
+              "roichat",
+              "gohighlevel",
+              "stevo",
+            ].includes(
               connection.provider,
             )
           ) {
@@ -3576,6 +3584,11 @@ export class ProviderConversionRulesService {
         }
         // A paused channel is this number alone: only an explicit click on
         // "Ativar envio neste número" resumes it, never the cascade.
+        if (!input.allowPausedChannel && startsInObservation(gate.provider)) {
+          // Stevo: only an explicit click takes the connection out of
+          // observation; saving a rule or the automatic run never does.
+          return { channelId, outcome: "pending" as const, reason: fallback };
+        }
         if (!input.allowPausedChannel && channel.status === "paused") {
           return { channelId, outcome: "pending" as const, reason: fallback };
         }
@@ -4095,6 +4108,14 @@ export class ProviderConversionRulesService {
       workspaceId,
       connectionId,
     );
+    // Stevo: the rule may be on, but only the explicit activation of the
+    // connection starts the sending (until then its occurrences are observed).
+    if (
+      startsInObservation(connection.provider) &&
+      connection.status !== "production"
+    ) {
+      return;
+    }
     const requireValidMetaRoute = metaRouteRequiredForProvider(
       connection.provider,
     );

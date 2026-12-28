@@ -955,10 +955,13 @@ export class InboundWebhookProductionService {
         // as the observation. GoHighLevel too: its parser refuses a call
         // without the bound number of the location's channel.
         connection.provider === "roichat" ||
-          connection.provider === "gohighlevel"
+          connection.provider === "gohighlevel" ||
+          connection.provider === "stevo"
           ? item.event.channel?.connectedPhone
           : null,
-        connection.provider === "roichat" ? delivery.firstReceivedAt : null,
+        connection.provider === "roichat" || connection.provider === "stevo"
+          ? delivery.firstReceivedAt
+          : null,
       ),
     );
     const parsedEvent = result.events.find(

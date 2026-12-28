@@ -7,6 +7,7 @@ import type {
   ProviderConversionCatalogDto,
   ProviderConversionDecisionCatalogSnapshotDto,
   ProviderConversionDecisionRuleSnapshotDto,
+  ProviderConversionPaidLeadResolutionDto,
 } from "@wpptrack/shared";
 import {
   conversionEventNameSchema,
@@ -39,6 +40,7 @@ import {
   resolveApplicableProviderRules,
   type ProviderRuleApplicability,
 } from "../conversion-rules/provider-rule-scope";
+import { resolveObservationLead } from "./observation-entry-lead";
 import { InboundWebhookProductionQueueService } from "./inbound-webhook-production-queue.service";
 import {
   UazapiConversionBridgeService,
@@ -53,6 +55,19 @@ import { WhatsappProviderRegistry } from "../integrations/whatsapp-providers/wha
 import { MetaTokenEncryptionService } from "../integrations/meta/meta-token-encryption.service";
 
 const PARSER_VERSION = "v1";
+
+/** Provider of a channel whose occurrences run this evaluation pipeline. */
+export type ChannelOccurrenceProvider = BridgedWhatsappProvider | "stevo";
+
+const CHANNEL_PARSER_VERSION: Record<ChannelOccurrenceProvider, string> = {
+  ...BRIDGE_PARSER_VERSION,
+  stevo: "v1",
+};
+
+/** Ids that locate a label evaluation in the logs (never a phone). */
+type LabelSkipBase =
+  | { workspaceId: string; whatsappInstanceId: string }
+  | { workspaceId: string; connectionId: string };
 
 const ruleInclude = {
   conversionRule: true,
@@ -209,23 +224,129 @@ export class UazapiProviderConversionService {
 
     // Organic lead messages: skip bridge and paid-lead lookups unless the
     // workspace has an enabled phrase rule that accepts contact authors.
-    if (input.authorType === "contact") {
-      const contactRules = await this.prisma.providerConversionRuleConfig.count(
-        {
-          where: {
-            workspaceId: input.workspaceId,
-            removedAt: null,
-            messageAuthorScope: { in: ["contact", "both"] },
-            conversionRule: { active: true, triggerType: "message_phrase" },
-          },
-        },
-      );
-      if (contactRules === 0) {
-        return { evaluated: false, eligibleExecutionId: null };
-      }
+    if (
+      input.authorType === "contact" &&
+      !(await this.hasContactPhraseRules(input.workspaceId))
+    ) {
+      return { evaluated: false, eligibleExecutionId: null };
     }
 
     const bridged = await this.bridge.ensureBridge(input.instance, provider);
+    const occurredAt = input.occurredAt ?? new Date();
+    return this.evaluateMessageRules({
+      config,
+      provider,
+      workspaceId: input.workspaceId,
+      bridged,
+      phone,
+      messageText,
+      externalEventId: this.externalEventId(input, occurredAt),
+      occurredAt,
+      authorType: input.authorType ?? "organization_member",
+    });
+  }
+
+  /**
+   * Message rules (phrase/catalog) on a channel that already exists (Stevo):
+   * same engine, orchestrator and paid-lead gate as the Uazapi/WAHA message,
+   * without the WhatsApp-instance bridge.
+   */
+  async evaluateChannelMessage(input: {
+    workspaceId: string;
+    provider: "stevo";
+    connectionId: string;
+    channelId: string;
+    phone: string;
+    messageText: string;
+    externalMessageId: string;
+    occurredAt: Date;
+    authorType: "organization_member" | "contact";
+  }): Promise<UazapiTeamMessageResult> {
+    const config = parseInboundWebhooksConfig(this.env);
+    const phone = input.phone.trim();
+    const messageText = input.messageText.trim();
+    const externalEventId = input.externalMessageId.trim();
+    if (
+      !config.enabled ||
+      !config.conversionRulesEnabled ||
+      !phone ||
+      !messageText ||
+      !externalEventId ||
+      (input.authorType === "contact" &&
+        !(await this.hasContactPhraseRules(input.workspaceId)))
+    ) {
+      return { evaluated: false, eligibleExecutionId: null };
+    }
+    return this.evaluateMessageRules({
+      config,
+      provider: input.provider,
+      workspaceId: input.workspaceId,
+      bridged: {
+        connectionId: input.connectionId,
+        channelId: input.channelId,
+      },
+      phone,
+      messageText,
+      externalEventId,
+      occurredAt: input.occurredAt,
+      authorType: input.authorType,
+    });
+  }
+
+  private async hasContactPhraseRules(workspaceId: string): Promise<boolean> {
+    const contactRules = await this.prisma.providerConversionRuleConfig.count({
+      where: {
+        workspaceId,
+        removedAt: null,
+        messageAuthorScope: { in: ["contact", "both"] },
+        conversionRule: { active: true, triggerType: "message_phrase" },
+      },
+    });
+    return contactRules > 0;
+  }
+
+  /**
+   * Paid lead of the phone. Stevo in observation: the lead that entered only
+   * through this connection is flagged `observationOnly` and carries no ad id
+   * (nothing may send for it), so its observed entry supplies the ad and the
+   * rule shows on the card. Never applies once the connection sends.
+   */
+  private async resolveLead(input: {
+    workspaceId: string;
+    provider: ChannelOccurrenceProvider;
+    connectionId: string;
+    phone: string;
+  }): Promise<ProviderConversionPaidLeadResolutionDto> {
+    const resolution = await this.paidLeads.resolve({
+      workspaceId: input.workspaceId,
+      phone: input.phone,
+    });
+    if (input.provider !== "stevo" || resolution.status !== "not_found")
+      return resolution;
+    return (await resolveObservationLead(this.prisma, input)) ?? resolution;
+  }
+
+  private async evaluateMessageRules(input: {
+    config: ReturnType<typeof parseInboundWebhooksConfig>;
+    provider: ChannelOccurrenceProvider;
+    workspaceId: string;
+    bridged: { connectionId: string; channelId: string };
+    phone: string;
+    messageText: string;
+    externalEventId: string;
+    occurredAt: Date;
+    authorType: "organization_member" | "contact";
+  }): Promise<UazapiTeamMessageResult> {
+    const {
+      config,
+      provider,
+      bridged,
+      phone,
+      messageText,
+      externalEventId,
+      occurredAt,
+      authorType,
+    } = input;
     const rules = await this.loadRules(
       input.workspaceId,
       bridged.connectionId,
@@ -245,12 +366,12 @@ export class UazapiProviderConversionService {
       return { evaluated: false, eligibleExecutionId: null };
     }
 
-    const leadResolution = await this.paidLeads.resolve({
+    const leadResolution = await this.resolveLead({
       workspaceId: input.workspaceId,
+      provider,
+      connectionId: bridged.connectionId,
       phone,
     });
-    const occurredAt = input.occurredAt ?? new Date();
-    const externalEventId = this.externalEventId(input, occurredAt);
     // One occurrence per (channel, provider message id): a re-delivered
     // webhook, or the same message seen again, hits the frozen decision of
     // the first evaluation instead of creating a second execution.
@@ -259,7 +380,6 @@ export class UazapiProviderConversionService {
     let evaluated = false;
     let eligibleExecutionId: string | null = null;
 
-    const authorType = input.authorType ?? "organization_member";
     for (const rule of rules) {
       // Lead (contact) messages only ever match phrase rules, never catalog.
       if (
@@ -273,7 +393,7 @@ export class UazapiProviderConversionService {
         this.teamMessageTriggerType(rule),
       );
       const decisionInput: ProviderConversionDecisionInput = {
-        parserVersion: BRIDGE_PARSER_VERSION[provider],
+        parserVersion: CHANNEL_PARSER_VERSION[provider],
         rule: ruleSnapshot,
         catalog: this.catalogSnapshot(rule),
         leadResolution,
@@ -566,7 +686,7 @@ export class UazapiProviderConversionService {
       },
       update: { labelIds },
     });
-    const skipBase = {
+    const skipBase: LabelSkipBase = {
       workspaceId: input.workspaceId,
       whatsappInstanceId: input.instance.id,
     };
@@ -578,11 +698,109 @@ export class UazapiProviderConversionService {
     }
 
     const bridged = await this.bridge.ensureBridge(input.instance);
+    const occurredAt = input.occurredAt ?? new Date();
+    return this.evaluateLabelRules({
+      config,
+      provider: "uazapi",
+      workspaceId: input.workspaceId,
+      bridged,
+      skipBase,
+      phone,
+      contactKey,
+      newIds,
+      occurredAt,
+      externalEventId:
+        input.externalEventId?.trim() ||
+        this.labelEventId(phone, labelIds, occurredAt),
+      loadCatalog: () => this.listLabelCatalog(input.instance),
+    });
+  }
+
+  /**
+   * Label rules for labels newly applied on a channel that already exists
+   * (Stevo): the caller keeps the label state and passes only the new ids and
+   * the instance catalog (id -> name). Same matching as the Uazapi labels.
+   */
+  async evaluateChannelLabels(input: {
+    workspaceId: string;
+    provider: "stevo";
+    connectionId: string;
+    channelId: string;
+    phone: string;
+    contactKey: string;
+    newLabelIds: string[];
+    externalEventId: string;
+    occurredAt: Date;
+    loadCatalog: () => Promise<Array<{ id: string; name: string }>>;
+  }): Promise<UazapiTeamMessageResult> {
+    const config = parseInboundWebhooksConfig(this.env);
+    const phone = input.phone.trim();
+    const newIds = [
+      ...new Set(input.newLabelIds.map((id) => id.trim()).filter(Boolean)),
+    ];
+    if (
+      !config.enabled ||
+      !config.conversionRulesEnabled ||
+      !phone ||
+      newIds.length === 0
+    ) {
+      return { evaluated: false, eligibleExecutionId: null };
+    }
+    return this.evaluateLabelRules({
+      config,
+      provider: input.provider,
+      workspaceId: input.workspaceId,
+      bridged: {
+        connectionId: input.connectionId,
+        channelId: input.channelId,
+      },
+      skipBase: {
+        workspaceId: input.workspaceId,
+        connectionId: input.connectionId,
+      },
+      phone,
+      contactKey: input.contactKey,
+      newIds,
+      occurredAt: input.occurredAt,
+      externalEventId: input.externalEventId,
+      loadCatalog: async () =>
+        (await input.loadCatalog()).map((label) => ({
+          name: label.name.trim(),
+          keys: this.labelKeys(label.id),
+        })),
+    });
+  }
+
+  private async evaluateLabelRules(input: {
+    config: ReturnType<typeof parseInboundWebhooksConfig>;
+    provider: ChannelOccurrenceProvider;
+    workspaceId: string;
+    bridged: { connectionId: string; channelId: string };
+    skipBase: LabelSkipBase;
+    phone: string;
+    contactKey: string;
+    newIds: string[];
+    occurredAt: Date;
+    externalEventId: string;
+    loadCatalog: () => Promise<Array<{ name: string; keys: string[] }>>;
+  }): Promise<UazapiTeamMessageResult> {
+    const {
+      config,
+      provider,
+      bridged,
+      skipBase,
+      phone,
+      contactKey,
+      newIds,
+      occurredAt,
+      externalEventId,
+    } = input;
     const scoped = await this.loadRuleApplicability(
       input.workspaceId,
       bridged.connectionId,
       bridged.channelId,
       "provider_automation",
+      provider,
     );
     for (const { rule, bySpecificRuleIds } of scoped.overridden) {
       this.logLabelSkip("log", {
@@ -626,15 +844,13 @@ export class UazapiProviderConversionService {
       return { evaluated: false, eligibleExecutionId: null };
     }
 
-    const leadResolution = await this.paidLeads.resolve({
+    const leadResolution = await this.resolveLead({
       workspaceId: input.workspaceId,
+      provider,
+      connectionId: bridged.connectionId,
       phone,
     });
-    const occurredAt = input.occurredAt ?? new Date();
-    const externalEventId =
-      input.externalEventId?.trim() ||
-      this.labelEventId(phone, labelIds, occurredAt);
-    const catalog = await this.listLabelCatalog(input.instance);
+    const catalog = await input.loadCatalog();
     let evaluated = false;
     let eligibleExecutionId: string | null = null;
 
@@ -658,16 +874,16 @@ export class UazapiProviderConversionService {
         continue;
       }
 
-      const occurrenceKey = `uazapi:label:${bridged.channelId}:${rule.id}:${contactKey}:${matched.id}:${externalEventId}`;
+      const occurrenceKey = `${provider}:label:${bridged.channelId}:${rule.id}:${contactKey}:${matched.id}:${externalEventId}`;
       const decision = this.decisionEngine.evaluate({
-        parserVersion: PARSER_VERSION,
+        parserVersion: CHANNEL_PARSER_VERSION[provider],
         rule: ruleSnapshot,
         catalog: null,
         leadResolution,
         contactIdentityHash: hashPhoneIdentity(phone) ?? null,
         occurrence: {
           source: "automation",
-          provider: "uazapi",
+          provider,
           workspaceId: input.workspaceId,
           connectionId: bridged.connectionId,
           channelId: bridged.channelId,
@@ -698,6 +914,7 @@ export class UazapiProviderConversionService {
         workspaceId: input.workspaceId,
         connectionId: bridged.connectionId,
         ingressKey: occurrenceKey,
+        provider,
       });
       const persistedDecision = await this.resolveDecision({
         decision,
@@ -797,9 +1014,7 @@ export class UazapiProviderConversionService {
    */
   private logLabelSkip(
     level: "debug" | "log" | "warn",
-    details: {
-      workspaceId: string;
-      whatsappInstanceId: string;
+    details: LabelSkipBase & {
       reason:
         | "no_new_label"
         | "no_rules"
@@ -821,7 +1036,7 @@ export class UazapiProviderConversionService {
     connectionId: string,
     channelId: string,
     triggerType: "team_message" | "provider_automation" = "team_message",
-    provider: BridgedWhatsappProvider = "uazapi",
+    provider: ChannelOccurrenceProvider = "uazapi",
   ): Promise<Rule[]> {
     return (
       await this.loadRuleApplicability(
@@ -839,7 +1054,7 @@ export class UazapiProviderConversionService {
     connectionId: string,
     channelId: string,
     triggerType: "team_message" | "provider_automation" = "team_message",
-    provider: BridgedWhatsappProvider = "uazapi",
+    provider: ChannelOccurrenceProvider = "uazapi",
   ): Promise<ProviderRuleApplicability<Rule>> {
     const candidates = (await this.prisma.providerConversionRuleConfig.findMany(
       {
@@ -885,7 +1100,7 @@ export class UazapiProviderConversionService {
     workspaceId: string;
     connectionId: string;
     ingressKey: string;
-    provider?: BridgedWhatsappProvider;
+    provider?: ChannelOccurrenceProvider;
   }): Promise<string> {
     const existing = await this.prisma.inboundWebhookDelivery.findUnique({
       where: {
@@ -906,7 +1121,7 @@ export class UazapiProviderConversionService {
           connectionId: input.connectionId,
           provider: input.provider ?? "uazapi",
           ingressKey: input.ingressKey,
-          parserVersion: BRIDGE_PARSER_VERSION[input.provider ?? "uazapi"],
+          parserVersion: CHANNEL_PARSER_VERSION[input.provider ?? "uazapi"],
           status: "processed",
           firstReceivedAt: receivedAt,
           lastReceivedAt: receivedAt,
@@ -968,6 +1183,16 @@ export class UazapiProviderConversionService {
         state: "observed",
         reasonCode: `${input.reasonCode}_observation`,
       };
+    }
+    // Stevo still in observation: a normal state (the owner has not turned the
+    // sending on yet), shown as "Em observação", not as a blocked conversion.
+    const gate = input.channel?.connection;
+    if (
+      gate?.parserRelease.provider === "stevo" &&
+      gate.status === "observation" &&
+      gate.removedAt === null
+    ) {
+      return { state: "observed", reasonCode: "connection_in_observation" };
     }
     const blockedReason = this.productionContextBlock(input);
     if (blockedReason) {

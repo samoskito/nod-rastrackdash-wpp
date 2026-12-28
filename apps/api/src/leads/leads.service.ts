@@ -79,6 +79,8 @@ type LeadRecord = {
   lastMessageAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
+  /** Entered only through a connection in observation (Stevo). */
+  observationOnly?: boolean;
 };
 
 type ConversionLogRecord = {
@@ -1377,6 +1379,8 @@ export class LeadsService {
           ? undefined
           : (input.source ?? undefined),
         labels: labels ?? undefined,
+        // A paid entry of production: the lead leaves "Em observação".
+        ...(input.adId || input.ctwaClid ? { observationOnly: false } : {}),
         campaignId: input.campaignId ?? undefined,
         adSetId: input.adSetId ?? undefined,
         adId: input.adId ?? undefined,
@@ -1556,8 +1560,9 @@ export class LeadsService {
     observedEventNames: ReadonlySet<string> | undefined,
   ): { eventName: string | null; observation: boolean } {
     const real = this.currentLifecycleEvent(lead, eventNames);
+    const observedLead = lead.observationOnly === true;
     if (!observedEventNames || observedEventNames.size === 0) {
-      return { eventName: real, observation: false };
+      return { eventName: real, observation: observedLead };
     }
     const withObserved = this.currentLifecycleEvent(
       lead,
@@ -1566,7 +1571,8 @@ export class LeadsService {
     return {
       eventName: withObserved,
       observation:
-        withObserved !== real && observedEventNames.has(withObserved ?? ""),
+        observedLead ||
+        (withObserved !== real && observedEventNames.has(withObserved ?? "")),
     };
   }
 

@@ -99,6 +99,8 @@ type LeadRow = {
   adId: string | null;
   ctwaClid: string | null;
   whatsappInstanceId: string | null;
+  /** Entered only through a connection in observation (Stevo). */
+  observationOnly?: boolean;
 };
 
 export type ManualConversionRoute =
@@ -139,6 +141,7 @@ const LEAD_SELECT = {
   adId: true,
   ctwaClid: true,
   whatsappInstanceId: true,
+  observationOnly: true,
 } as const;
 
 /** Prior manual log statuses that never count (canceled). */
@@ -171,6 +174,7 @@ const PROVIDER_NAMES: Record<string, string> = {
   webhook: "Webhook / n8n",
   xmax: "XMAX CRM",
   kinbox: "Kinbox",
+  stevo: "Stevo",
 };
 
 /** Portuguese origin of a prior conversion (409 / warning messages). */
@@ -760,7 +764,8 @@ export class ManualConversionService {
     const route = await this.resolveRoute(client, workspaceId, lead);
     let notSentReason: ManualConversionNotSentReasonDto | null = !input.sendToMeta
       ? "send_disabled"
-      : route.kind === "none"
+      : // A lead of a connection in observation never reaches Meta.
+        route.kind === "none" || lead.observationOnly === true
         ? "no_destination"
         : !lead.ctwaClid
           ? "missing_click"

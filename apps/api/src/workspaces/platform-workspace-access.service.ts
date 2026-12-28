@@ -540,6 +540,7 @@ export class PlatformWorkspaceAccessService {
     await tx.integrationEndpoint.deleteMany({ where });
     await tx.inboundWebhookChannelRoute.deleteMany({ where });
     await tx.inboundWebhookChannel.deleteMany({ where });
+    await tx.stevoChatLabelState.deleteMany({ where });
     await tx.inboundWebhookConnection.deleteMany({ where });
 
     await tx.externalIngestionRecord.deleteMany({ where });

@@ -19,6 +19,8 @@ const INBOUND_WHATSAPP_PROVIDERS = [
   "unnichat",
   // Fase 6.8: ROI Chat (uma conexão por número).
   "roichat",
+  // Stevo: one connection per instance (number).
+  "stevo",
 ] as const;
 
 export type MetaInitialSyncAnchorSource =

@@ -15,6 +15,10 @@ import {
   ServiceUnavailableException,
   UnsupportedMediaTypeException,
 } from "@nestjs/common";
+import {
+  prepareStevoDelivery,
+  type StevoDeliveryHeaders,
+} from "./providers/stevo/stevo-delivery";
 import { Prisma } from "@prisma/client";
 import { PrismaService } from "../common/prisma/prisma.service";
 import { RUNTIME_ENV, type RuntimeEnv } from "../common/runtime/runtime.module";
@@ -63,6 +67,8 @@ export type InboundWebhookIngestionInput = {
   providerAttempt: unknown;
   metaCloudSignature256?: unknown;
   rawBody: Buffer | undefined;
+  /** Stevo: x-stevo-event-id / x-stevo-attempt / x-stevo-timestamp. */
+  stevoHeaders?: StevoDeliveryHeaders;
 };
 
 export function matchesInboundWebhookSecret(
@@ -141,7 +147,7 @@ export class InboundWebhookIngestionService {
     input: InboundWebhookIngestionInput,
   ): Promise<InboundWebhookIngestionResult> {
     this.assertFeatureEnabled();
-    const rawBody = this.requireJsonBody(input.contentType, input.rawBody);
+    let rawBody = this.requireJsonBody(input.contentType, input.rawBody);
     const connection = await this.authenticateConnection(
       input.connectionId,
       input.token,
@@ -149,8 +155,17 @@ export class InboundWebhookIngestionService {
       input.metaCloudSignature256,
     );
     const providerAttempt = parseInboundWebhookProviderAttempt(
-      input.providerAttempt,
+      connection.provider === "stevo"
+        ? (input.stevoHeaders?.attempt ?? input.providerAttempt)
+        : input.providerAttempt,
     );
+    // Stevo: the envelope token is removed before anything is stored and the
+    // delivery is deduplicated by x-stevo-event-id.
+    const stevo =
+      connection.provider === "stevo"
+        ? prepareStevoDelivery(rawBody, input.stevoHeaders ?? {})
+        : null;
+    if (stevo) rawBody = stevo.body;
     // Fase 6.8 (porte do #183): the ROI Chat number URL also receives the
     // purchase, which belongs to the rule "Compra no ROI Chat" of this number
     // (never a lead entry). Without a rule it falls through and is stored as
@@ -170,7 +185,8 @@ export class InboundWebhookIngestionService {
         };
       }
     }
-    const identity = this.extractIdentity(connection, rawBody);
+    const identity =
+      stevo?.identity ?? this.extractIdentity(connection, rawBody);
     const existing = await this.findExistingDelivery(connection.id, identity);
 
     if (existing) {

@@ -964,6 +964,17 @@ export class ProviderConversionProductionService
       );
     }
 
+    // Last gate: a lead that only entered through a connection in observation
+    // (Stevo) is never sent, whatever the frozen decision says.
+    const observedLead = await this.prisma.lead?.findFirst({
+      where: { id: lead.id, workspaceId: execution.workspaceId },
+      select: { observationOnly: true },
+    });
+    if (observedLead?.observationOnly === true)
+      throw new ProviderConversionProductionFailure(
+        "provider_conversion_lead_in_observation",
+      );
+
     const conversionDestinationId: string = route.conversionDestinationId;
     const dedupePolicy = occurrence.businessDedupePolicy;
     const lock = this.lockKeys(

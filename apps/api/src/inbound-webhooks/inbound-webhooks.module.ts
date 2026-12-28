@@ -47,6 +47,14 @@ import { BackofficeParserReleasesController } from "./backoffice-parser-releases
 import { BackofficeIntegrationEventsService } from "./backoffice-integration-events.service";
 import { WhatsappProvidersModule } from "../integrations/whatsapp-providers/whatsapp-providers.module";
 
+import { ObservationEntryLeadService } from "./observation-entry-lead.service";
+import {
+  STEVO_FETCH,
+  StevoApiAdapter,
+} from "./providers/stevo/stevo-api.adapter";
+import { StevoConversionService } from "./stevo-conversion.service";
+import { StevoReceivedEventsService } from "./stevo-received-events.service";
+
 @Module({
   imports: [
     AuthModule,
@@ -97,6 +105,13 @@ import { WhatsappProvidersModule } from "../integrations/whatsapp-providers/what
     ProviderRuleBlockedReprocessService,
     // Fase 6.8: the ROI Chat purchase received on the number URL.
     RoichatPurchaseIngressService,
+    // Stevo (URL + API Key): client, phrase/label rules, received events and
+    // the "Em observação" lead.
+    { provide: STEVO_FETCH, useValue: fetch },
+    StevoApiAdapter,
+    StevoConversionService,
+    StevoReceivedEventsService,
+    ObservationEntryLeadService,
     {
       provide: ROICHAT_PURCHASE_INGRESS,
       useExisting: RoichatPurchaseIngressService,

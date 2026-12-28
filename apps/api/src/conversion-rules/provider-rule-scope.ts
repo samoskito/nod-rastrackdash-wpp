@@ -111,13 +111,13 @@ export const PROVIDER_RULE_GLOBAL_PRECEDENCE =
 export const PROVIDER_RULE_OVERRIDDEN_REASON = "overridden_by_specific_rule";
 
 /** Providers whose TEAM messages run message_phrase rules. */
-export const MESSAGE_TEAM_CHANNEL_PROVIDERS = ["umbler", "uazapi", "waha"] as const;
+export const MESSAGE_TEAM_CHANNEL_PROVIDERS = ["umbler", "uazapi", "waha", "stevo"] as const;
 /** Providers whose CONTACT messages run message_phrase rules. */
-export const MESSAGE_CONTACT_CHANNEL_PROVIDERS = ["umbler", "uazapi"] as const;
+export const MESSAGE_CONTACT_CHANNEL_PROVIDERS = ["umbler", "uazapi", "stevo"] as const;
 /** Providers whose team messages run structured catalog rules (as the SaaS). */
-export const CATALOG_RULE_CHANNEL_PROVIDERS = ["umbler", "uazapi", "waha"] as const;
+export const CATALOG_RULE_CHANNEL_PROVIDERS = ["umbler", "uazapi", "waha", "stevo"] as const;
 /** Providers whose chats expose WhatsApp labels (tags). */
-export const LABEL_RULE_CHANNEL_PROVIDERS = ["uazapi"] as const;
+export const LABEL_RULE_CHANNEL_PROVIDERS = ["uazapi", "stevo"] as const;
 /**
  * Every inbound provider whose channel is a WhatsApp number (Payt is a sales
  * platform and has no channel): a Payt sale may belong to any of them.
@@ -133,6 +133,8 @@ export const WHATSAPP_CHANNEL_PROVIDERS = [
   "roichat",
   // GoHighLevel: the location's number (one connection per location).
   "gohighlevel",
+  // Stevo: one connection = one instance = one number.
+  "stevo",
 ] as const;
 /** Payt events (Fase 4a); "Carrinho abandonado" is still beta. */
 export const PAYT_RULE_EVENT_NAMES = [...paytSaleEventNames];
@@ -168,7 +170,8 @@ export function providerRuleOrigin(
     case "provider_automation": {
       const provider =
         rule.parserRelease?.provider ?? rule.connection?.provider ?? null;
-      if (provider === null || provider === "uazapi") return "whatsapp_label";
+      if (provider === null || provider === "uazapi" || provider === "stevo")
+        return "whatsapp_label";
       if (provider === "payt") return "automation_payt";
       if (provider === "braip") return "automation_braip";
       if (provider === "yampi") return "automation_yampi";

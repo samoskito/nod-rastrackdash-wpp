@@ -1445,7 +1445,8 @@ export class InboundWebhookChannelRoutesService {
       connection.provider === "waha" ||
       connection.provider === "data_crazy" ||
       connection.provider === "unnichat" ||
-      connection.provider === "roichat"
+      connection.provider === "roichat" ||
+      connection.provider === "stevo"
     ) {
       throw new BadRequestException(
         "Este provedor cadastra o canal automaticamente",

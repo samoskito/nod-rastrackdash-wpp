@@ -26,7 +26,8 @@ type DiagnosticSource =
   | "webhook"
   | "gohighlevel"
   | "xmax"
-  | "kinbox";
+  | "kinbox"
+  | "stevo";
 
 function diagnosticSourceForProvider(
   provider: InboundWebhookProviderDto,

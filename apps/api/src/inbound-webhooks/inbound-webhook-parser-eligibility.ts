@@ -61,6 +61,10 @@ export function inboundParserProductionEligible(
         // the contract was read from real Kinbox calls. Each rule still
         // starts in observation and needs an explicit production activation.
         "kinbox",
+        // Stevo entry parser: certified by migration (20261228120300), read
+        // with real events in the SaaS. Every connection still starts in
+        // observation (production-direct.ts).
+        "stevo",
       ].includes(release.provider) && release.status === "certified"
     );
   try {

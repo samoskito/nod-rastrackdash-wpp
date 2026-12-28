@@ -80,6 +80,8 @@ type CardLeadRow = {
   adId: string | null;
   ctwaThumbnailUrl: string | null;
   whatsappInstanceId: string | null;
+  /** Entered only through a connection in observation (Stevo). */
+  observationOnly?: boolean;
 };
 
 type BoardRow = CrmPlacedRow & { total?: number; afterCursor?: number };
@@ -529,6 +531,7 @@ export class CrmBoardService {
         adId: true,
         ctwaThumbnailUrl: true,
         whatsappInstanceId: true,
+        observationOnly: true,
       },
     })) as CardLeadRow[];
     const leads = await withFirstContactAttribution(
@@ -625,8 +628,10 @@ export class CrmBoardService {
         valueCents:
           withValue && row.valueCents != null ? Number(row.valueCents) : null,
         currency: withValue && row.valueCents != null ? row.currency : null,
-        // Regra em observação: o card fica na etapa com a marca.
-        ...(row.observed === true ? { observation: true } : {}),
+        // Regra ou conexão em observação: o card fica na etapa com a marca.
+        ...(row.observed === true || lead.observationOnly === true
+          ? { observation: true }
+          : {}),
         whatsappInstance:
           instance && instance.name.trim()
             ? { id: instance.id, name: instance.name }

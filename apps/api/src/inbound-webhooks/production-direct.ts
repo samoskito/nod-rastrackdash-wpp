@@ -30,13 +30,26 @@ export function productionDirectEligible(
   return Boolean(release) && inboundParserProductionEligible(release!);
 }
 
+/**
+ * Stevo (decisão do dono, 28/12/2026): o leitor é validado, mas toda conexão
+ * nova começa em observação e só o dono/admin do workspace ativa o envio.
+ */
+const ALWAYS_BORN_IN_OBSERVATION: readonly string[] = ["stevo"];
+
+export function startsInObservation(provider: string): boolean {
+  return ALWAYS_BORN_IN_OBSERVATION.includes(provider);
+}
+
 /** Status de nascimento de uma conexão de entrada. */
 export function bornConnectionStatus(release: {
   provider: string;
   version: string;
   status: string;
 }): "production" | "observation" {
-  return productionDirectEligible(release) ? "production" : "observation";
+  return productionDirectEligible(release) &&
+    !startsInObservation(release.provider)
+    ? "production"
+    : "observation";
 }
 
 /**

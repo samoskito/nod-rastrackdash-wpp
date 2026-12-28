@@ -108,6 +108,10 @@ export class InboundWebhookPublicController {
     @Headers("x-attempt") providerAttempt: unknown,
     @Headers("x-hub-signature-256") metaCloudSignature256: unknown,
     @RawBody() rawBody: Buffer | undefined,
+    // Stevo only (ignored for every other provider).
+    @Headers("x-stevo-event-id") stevoEventId?: unknown,
+    @Headers("x-stevo-attempt") stevoAttempt?: unknown,
+    @Headers("x-stevo-timestamp") stevoTimestamp?: unknown,
   ) {
     const startedAt = Date.now();
 
@@ -119,6 +123,17 @@ export class InboundWebhookPublicController {
         providerAttempt,
         metaCloudSignature256,
         rawBody,
+        ...(stevoEventId !== undefined ||
+        stevoAttempt !== undefined ||
+        stevoTimestamp !== undefined
+          ? {
+              stevoHeaders: {
+                eventId: stevoEventId,
+                attempt: stevoAttempt,
+                timestamp: stevoTimestamp,
+              },
+            }
+          : {}),
       });
       const durationMs = Date.now() - startedAt;
 

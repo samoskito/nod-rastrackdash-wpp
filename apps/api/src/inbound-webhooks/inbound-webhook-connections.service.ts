@@ -38,6 +38,16 @@ import {
   type PersistedInboundWebhookConnection,
   requireInboundWebhookConnection,
 } from "./inbound-webhook-production-activation";
+import { InboundWebhookPayloadEncryptionService } from "./inbound-webhook-payload-encryption.service";
+import {
+  allowedStevoHostSuffixes,
+  normalizeStevoServerUrl,
+  StevoApiAdapter,
+  StevoApiError,
+  stevoApiErrorMessage,
+  type StevoProfile,
+} from "./providers/stevo/stevo-api.adapter";
+import { encryptStevoApiKey } from "./providers/stevo/stevo-credentials";
 import { UazapiConversionBridgeService } from "./uazapi-conversion-bridge.service";
 import {
   type BridgedWhatsappProvider,
@@ -117,6 +127,28 @@ function resolveUnnichatConnectionBind(
   return { providerChannelId: connectedPhone, connectedPhone, channelName };
 }
 
+type StevoCredentials = {
+  serverUrl: string;
+  apiKey: string;
+  profile: StevoProfile;
+  encryption: InboundWebhookPayloadEncryptionService;
+};
+
+function stevoConnectionBind(
+  input: InboundWebhookConnectionCreateInputDto,
+  { profile }: StevoCredentials,
+) {
+  const name =
+    input.displayName?.trim() ||
+    profile.profileName?.trim() ||
+    `Stevo ${profile.number.slice(-4)}`;
+  return {
+    providerChannelId: profile.number,
+    connectedPhone: profile.number,
+    channelName: name.slice(0, 120),
+  };
+}
+
 @Injectable()
 export class InboundWebhookConnectionsService {
   constructor(
@@ -125,7 +157,49 @@ export class InboundWebhookConnectionsService {
     @Optional()
     @Inject(UazapiConversionBridgeService)
     private readonly uazapiBridge?: UazapiConversionBridgeService,
+    @Optional()
+    @Inject(InboundWebhookPayloadEncryptionService)
+    private readonly encryption?: InboundWebhookPayloadEncryptionService,
+    @Optional()
+    @Inject(StevoApiAdapter)
+    private readonly stevoApi?: StevoApiAdapter,
   ) {}
+
+  /**
+   * Stevo: checks the server URL and the API Key with GET /instance/profile
+   * (number and name of the connected instance) before anything is created.
+   * Errors come back in Portuguese and never carry the API Key.
+   */
+  private async validateStevoCredentials(
+    input: InboundWebhookConnectionCreateInputDto,
+  ): Promise<StevoCredentials> {
+    if (!this.stevoApi || !this.encryption) {
+      throw new ServiceUnavailableException("Conexão Stevo indisponível");
+    }
+    const serverUrl = normalizeStevoServerUrl(
+      input.serverUrl,
+      allowedStevoHostSuffixes(this.env),
+    );
+    if (!serverUrl) {
+      throw new ConflictException(
+        stevoApiErrorMessage("stevo_server_url_invalid"),
+      );
+    }
+    const apiKey = input.apiKey?.trim();
+    if (!apiKey || apiKey.length > 512) {
+      throw new ConflictException("Informe a API Key da instância Stevo");
+    }
+    try {
+      const profile = await this.stevoApi.getProfile(serverUrl, apiKey);
+      return { serverUrl, apiKey, profile, encryption: this.encryption };
+    } catch (error) {
+      throw new ConflictException(
+        stevoApiErrorMessage(
+          error instanceof StevoApiError ? error.code : "stevo_transport",
+        ),
+      );
+    }
+  }
 
   async getCapabilities(): Promise<InboundWebhookCapabilitiesDto> {
     const config = parseInboundWebhooksConfig(this.env);
@@ -400,10 +474,38 @@ export class InboundWebhookConnectionsService {
     }
 
     const config = this.requireEnabledConfig();
+    const stevo =
+      input.provider === "stevo"
+        ? await this.validateStevoCredentials(input)
+        : null;
+    // Stevo: the number comes from the instance profile, never typed.
+    const numberBind = stevo ? stevoConnectionBind(input, stevo) : unnichatBind;
+    const displayName = numberBind?.channelName ?? input.displayName?.trim();
+    if (!displayName) {
+      throw new ConflictException("Informe o nome da conexão");
+    }
     const secret = this.generateSecret();
     const secretHash = this.hashSecret(secret);
 
     const connection = await this.prisma.$transaction(async (transaction) => {
+      if (stevo) {
+        // Serialized per number: a double click never connects it twice.
+        const lockKey = `stevo-number:${workspaceId}:${stevo.profile.number}`;
+        await transaction.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))::text`;
+        const sameNumber = await transaction.inboundWebhookChannel.findFirst({
+          where: {
+            workspaceId,
+            providerChannelId: stevo.profile.number,
+            connection: { provider: "stevo", removedAt: null },
+          },
+          select: { id: true },
+        });
+        if (sameNumber) {
+          throw new ConflictException(
+            "Este número da Stevo já está conectado nesta conta",
+          );
+        }
+      }
       const release = await transaction.inboundWebhookParserRelease.findFirst({
         where: {
           provider: input.provider,
@@ -433,11 +535,11 @@ export class InboundWebhookConnectionsService {
       )
         ? "observation"
         : bornConnectionStatus(release);
-      const created = await transaction.inboundWebhookConnection.create({
+      let created = await transaction.inboundWebhookConnection.create({
         data: {
           workspaceId,
           provider: input.provider,
-          displayName: input.displayName,
+          displayName,
           parserReleaseId: release.id,
           secretHash,
           status,
@@ -449,7 +551,25 @@ export class InboundWebhookConnectionsService {
         },
       });
 
-      if (unnichatBind) {
+      if (stevo) {
+        // The ciphertext is bound (AAD) to this connection id.
+        created = await transaction.inboundWebhookConnection.update({
+          where: { id: created.id },
+          data: {
+            stevoServerUrl: stevo.serverUrl,
+            stevoInstanceNumber: stevo.profile.number.slice(0, 32),
+            stevoProfileName: stevo.profile.profileName?.slice(0, 160) ?? null,
+            ...encryptStevoApiKey(stevo.encryption, {
+              workspaceId,
+              connectionId: created.id,
+              apiKey: stevo.apiKey,
+            }),
+          },
+          include: { parserRelease: true },
+        });
+      }
+
+      if (numberBind) {
         const channelState = bornChannelState(created, release, bornAt);
         await transaction.inboundWebhookChannel.create({
           data: {
@@ -463,9 +583,9 @@ export class InboundWebhookConnectionsService {
             workspaceId,
             connectionId: created.id,
             organizationId: workspaceId,
-            providerChannelId: unnichatBind.providerChannelId,
-            connectedPhone: unnichatBind.connectedPhone,
-            channelName: unnichatBind.channelName,
+            providerChannelId: numberBind.providerChannelId,
+            connectedPhone: numberBind.connectedPhone,
+            channelName: numberBind.channelName,
             status: channelState.status,
             productionActivatedAt: channelState.productionActivatedAt,
             conversionEngineMode: "canonical",
@@ -644,6 +764,11 @@ export class InboundWebhookConnectionsService {
           // O App Secret da Meta não sobrevive à conexão removida.
           metaAppSecretEncrypted: null,
           metaAppSecretUpdatedAt: null,
+          // Nem a API Key da Stevo.
+          stevoApiKeyCiphertext: null,
+          stevoApiKeyIv: null,
+          stevoApiKeyTag: null,
+          stevoApiKeyKeyVersion: null,
           productionActivatedAt: null,
           removedAt,
           updatedAt: removedAt,
@@ -850,6 +975,17 @@ export class InboundWebhookConnectionsService {
             goHighLevel: {
               // Only whether it is saved: the token never leaves the API.
               tokenConfigured: Boolean(connection.ghlTokenCiphertext),
+            },
+          }
+        : {}),
+      ...(connection.provider === "stevo"
+        ? {
+            stevo: {
+              serverUrl: connection.stevoServerUrl ?? "",
+              // Only whether it is saved: the API Key never leaves the API.
+              apiKeyConfigured: Boolean(connection.stevoApiKeyCiphertext),
+              instanceNumber: connection.stevoInstanceNumber ?? null,
+              profileName: connection.stevoProfileName ?? null,
             },
           }
         : {}),
