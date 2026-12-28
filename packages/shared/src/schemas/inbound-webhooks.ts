@@ -45,6 +45,10 @@ export const inboundWebhookProviders = [
   // chamadas reais do Kinbox) das regras chamadas pelas automacoes do Kinbox.
   // Nao cria lead nem tem conexao propria: o lead pago vem do WhatsApp.
   "kinbox",
+  // Stevo (WhatsApp nao oficial, porte do SaaS #348): uma conexao = uma
+  // instancia = um numero, criada com a URL do servidor e a API Key. A URL da
+  // conexao recebe mensagens (CTWA e frase) e etiquetas.
+  "stevo",
 ] as const;
 export const inboundWebhookParserReleaseStatuses = [
   "observation_only",
@@ -225,10 +229,37 @@ const inboundWebhookConnectedPhoneSchema = z
     },
   );
 
+/**
+ * Stevo: o aluno informa a URL do servidor da instancia e a API Key dela. A
+ * API confere as duas com GET /instance/profile (numero e nome) antes de criar
+ * a conexao. A API Key fica cifrada e nunca volta para a tela. Sem QR code.
+ */
+export const stevoServerUrlSchema = z
+  .string()
+  .trim()
+  .min(8)
+  .max(255)
+  .url("URL do servidor inválida")
+  .refine((value) => /^https:\/\//iu.test(value), {
+    message: "Use o endereço https do servidor Stevo",
+  });
+export const stevoApiKeySchema = z
+  .string()
+  .trim()
+  .min(8)
+  .max(512)
+  .refine((value) => !/[\s\u0000-\u001f\u007f]/u.test(value), {
+    message: "API Key inválida",
+  });
+
 export const inboundWebhookConnectionCreateInputSchema = z
   .object({
     provider: inboundWebhookProviderSchema,
-    displayName: inboundWebhookDisplayNameSchema,
+    // Opcional so na Stevo: sem nome, vale o nome do perfil da instancia.
+    displayName: inboundWebhookDisplayNameSchema.optional(),
+    // Stevo: obrigatorios nela e recusados nos demais provedores.
+    serverUrl: stevoServerUrlSchema.optional(),
+    apiKey: stevoApiKeySchema.optional(),
     // Fase 4b: obrigatorio so para Unnichat e (Fase 6.8) ROI Chat, cujo
     // webhook de entrada e por conexao/numero e nao traz id de canal.
     connectedPhone: inboundWebhookConnectedPhoneSchema.optional(),
@@ -238,6 +269,35 @@ export const inboundWebhookConnectionCreateInputSchema = z
     providerChannelId: idSchema.optional(),
   })
   .superRefine((input, context) => {
+    const stevo = input.provider === "stevo";
+    if (!stevo && !input.displayName) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["displayName"],
+        message: "Informe o nome da conexão",
+      });
+    }
+    if (stevo && !input.serverUrl) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["serverUrl"],
+        message: "Informe a URL do servidor Stevo",
+      });
+    }
+    if (stevo && !input.apiKey) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["apiKey"],
+        message: "Informe a API Key da instância Stevo",
+      });
+    }
+    if (!stevo && (input.serverUrl || input.apiKey)) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: [input.serverUrl ? "serverUrl" : "apiKey"],
+        message: "Campo exclusivo da Stevo",
+      });
+    }
     const gohighlevel = input.provider === "gohighlevel";
     const bindsPhone =
       input.provider === "unnichat" ||
@@ -392,6 +452,15 @@ export const inboundWebhookConnectionSchema = z.object({
   lastSuccessfulParseAt: dateTimeSchema.nullable(),
   /** GoHighLevel only: whether the optional API token is saved (never the token). */
   goHighLevel: z.object({ tokenConfigured: z.boolean() }).optional(),
+  /** Stevo only: instancia conferida. A API Key nunca sai da API. */
+  stevo: z
+    .object({
+      serverUrl: z.string().max(255),
+      apiKeyConfigured: z.boolean(),
+      instanceNumber: z.string().max(32).nullable(),
+      profileName: z.string().max(160).nullable(),
+    })
+    .optional(),
   createdAt: dateTimeSchema,
   updatedAt: dateTimeSchema,
   /** Só em conexões Meta Cloud; ausente ou null nos demais provedores. */
@@ -406,6 +475,33 @@ export const inboundWebhookConnectionCreateResultSchema = z.object({
   connection: inboundWebhookConnectionSchema,
   secret: oneTimeSecretSchema,
   webhookUrl: z.string().url(),
+});
+
+/** Stevo: um evento recebido na URL da conexao (tela "Eventos recebidos"). */
+export const stevoReceivedEventSchema = z.object({
+  deliveryId: idSchema,
+  receivedAt: dateTimeSchema,
+  attemptCount: z.number().int().positive(),
+  /** event do webhook (Message, LabelAssociationChat, LabelEdit...). */
+  eventType: z.string().max(120).nullable(),
+  status: inboundWebhookDeliveryStatusSchema,
+  classification: inboundWebhookEventClassificationSchema.nullable(),
+  /** Resumo legivel do que a plataforma fez com o evento. */
+  outcome: z.string().max(240),
+  hasCtwa: z.boolean(),
+});
+
+export const stevoReceivedEventListSchema = z.object({
+  connectionId: idSchema,
+  observation: z.boolean(),
+  items: z.array(stevoReceivedEventSchema),
+});
+
+export const stevoReceivedEventPayloadSchema = z.object({
+  deliveryId: idSchema,
+  /** Payload como chegou, com chaves e tokens mascarados. Null = apagado. */
+  payload: z.unknown().nullable(),
+  message: z.string().max(240).nullable(),
 });
 
 export const inboundWebhookConnectionRotateSecretResultSchema = z.object({
@@ -1203,6 +1299,13 @@ export type MetaCloudAppCredentialsInputDto = z.infer<
 >;
 export type InboundWebhookConnectionListDto = z.infer<
   typeof inboundWebhookConnectionListSchema
+>;
+export type StevoReceivedEventDto = z.infer<typeof stevoReceivedEventSchema>;
+export type StevoReceivedEventListDto = z.infer<
+  typeof stevoReceivedEventListSchema
+>;
+export type StevoReceivedEventPayloadDto = z.infer<
+  typeof stevoReceivedEventPayloadSchema
 >;
 export type InboundWebhookConnectionCreateResultDto = z.infer<
   typeof inboundWebhookConnectionCreateResultSchema

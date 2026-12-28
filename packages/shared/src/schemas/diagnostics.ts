@@ -27,6 +27,7 @@ export const diagnosticSources = [
   "gohighlevel",
   "xmax",
   "kinbox",
+  "stevo",
 ] as const;
 export const diagnosticSeverities = [
   "info",
