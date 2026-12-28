@@ -107,7 +107,11 @@ export class StevoConversionService {
       phone: event.contact.phoneNumber,
       messageText: text,
       externalMessageId: event.externalMessageId,
-      occurredAt: event.occurredAt,
+      // Never after the arrival (see the label rules below).
+      occurredAt:
+        event.occurredAt <= delivery.firstReceivedAt
+          ? event.occurredAt
+          : delivery.firstReceivedAt,
       authorType: fromTeam ? "organization_member" : "contact",
     });
     return evaluation.evaluated;

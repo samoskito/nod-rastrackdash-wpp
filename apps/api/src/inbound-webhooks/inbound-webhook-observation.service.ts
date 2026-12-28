@@ -158,8 +158,33 @@ class InboundWebhookDeterministicFailure extends Error {
   }
 }
 
+const DELIVERY_CLAIM_ATTEMPTS = 3;
+
 @Injectable()
 export class InboundWebhookObservationService {
+  private claimDelivery(
+    input: { deliveryId: string; workspaceId: string; connectionId: string },
+    delivery: { updatedAt: Date },
+  ) {
+    return this.prisma.inboundWebhookDelivery.updateMany({
+      where: {
+        id: input.deliveryId,
+        workspaceId: input.workspaceId,
+        connectionId: input.connectionId,
+        updatedAt: delivery.updatedAt,
+        status: {
+          in: ["pending", "queued", "processing"],
+        },
+      },
+      data: {
+        status: "processing",
+        updatedAt: new Date(
+          Math.max(Date.now(), delivery.updatedAt.getTime() + 1),
+        ),
+      },
+    });
+  }
+
   private readonly logger = new Logger(InboundWebhookObservationService.name);
 
   constructor(
@@ -212,24 +237,27 @@ export class InboundWebhookObservationService {
       return this.terminalResult(delivery);
     }
 
-    const claimedAt = new Date(
-      Math.max(Date.now(), delivery.updatedAt.getTime() + 1),
-    );
-    const claim = await this.prisma.inboundWebhookDelivery.updateMany({
-      where: {
-        id: input.deliveryId,
-        workspaceId: input.workspaceId,
-        connectionId: input.connectionId,
-        updatedAt: delivery.updatedAt,
-        status: {
-          in: ["pending", "queued", "processing"],
-        },
-      },
-      data: {
-        status: "processing",
-        updatedAt: claimedAt,
-      },
-    });
+    let claim = await this.claimDelivery(input, delivery);
+
+    // The receiver marks the delivery as "queued" right after enqueueing it, so
+    // a fast worker can lose the claim to that write. Claim again at once
+    // instead of waiting for the 30s retry. "processing" means another worker
+    // owns it: never take it over here.
+    for (
+      let attempt = 1;
+      claim.count !== 1 && attempt < DELIVERY_CLAIM_ATTEMPTS;
+      attempt += 1
+    ) {
+      const reloaded = await this.loadDelivery(input);
+      if (
+        !reloaded ||
+        (reloaded.status !== "pending" && reloaded.status !== "queued")
+      ) {
+        break;
+      }
+      delivery = reloaded;
+      claim = await this.claimDelivery(input, delivery);
+    }
 
     if (claim.count !== 1) {
       delivery = await this.loadDelivery(input);

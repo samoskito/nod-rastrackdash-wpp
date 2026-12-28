@@ -321,6 +321,26 @@ export async function applyInboundWebhookConnectionStatus(
 
   if (status === "production") {
     assertMetaCloudSigningConfigured(current, input.env ?? process.env);
+    if (current.provider === "stevo" && current.status === "observation") {
+      // One Stevo connection is one number, born "discovered" while in
+      // observation: the owner's "Ativar envio" activates both together. A
+      // number the owner paused stays paused.
+      const discovered = await transaction.inboundWebhookChannel.findMany({
+        where: { workspaceId, connectionId, status: "discovered" },
+        select: { id: true },
+        orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+      });
+      for (const channel of discovered) {
+        await applyInboundWebhookChannelStatus(transaction, {
+          workspaceId,
+          channelId: channel.id,
+          status: "active",
+          actorUserId,
+          requireValidMetaRoute: input.requireValidMetaRoute,
+          seats: input.seats,
+        });
+      }
+    }
     await assertProductionReady(transaction, current, {
       requireValidMetaRoute: input.requireValidMetaRoute,
       productionDirectResume:
