@@ -66,6 +66,7 @@ enum DiagnosticSource {
   gohighlevel
   xmax
   kinbox
+  stevo
 }
 
 enum DiagnosticSeverity {
@@ -310,6 +311,7 @@ enum InboundWebhookProvider {
   gohighlevel
   xmax
   kinbox
+  stevo
 }
 
 enum InboundWebhookParserReleaseStatus {
@@ -452,6 +454,7 @@ model Workspace {
   metaLeadFormConnections          MetaLeadFormConnection[]
   metaLeadSubmissions              MetaLeadSubmission[]
   uazapiChatLabelStates            UazapiChatLabelState[]
+  stevoChatLabelStates             StevoChatLabelState[]
   diagnosticEvents                 DiagnosticEvent[]
   webhookLogs                      WebhookLog[]
   integrationLogs                  IntegrationLog[]
@@ -618,6 +621,24 @@ model UazapiChatLabelState {
   @@index([workspaceId, whatsappInstanceId])
 }
 
+/// Stevo: etiquetas atuais de cada conversa (mesma ideia da
+/// UazapiChatLabelState, por conexão em vez de instância). Alimenta as
+/// regras por etiqueta: só a etiqueta nova dispara.
+model StevoChatLabelState {
+  id           String   @id @default(cuid())
+  workspaceId  String
+  connectionId String
+  contactKey   String
+  labelIds     String[] @default([])
+  updatedAt    DateTime @updatedAt
+
+  workspace  Workspace                @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  connection InboundWebhookConnection @relation(fields: [workspaceId, connectionId], references: [workspaceId, id], onDelete: Restrict, map: "StevoChatLabelState_connectionId_fkey")
+
+  @@unique([workspaceId, connectionId, contactKey])
+  @@index([workspaceId, connectionId])
+}
+
 model AuthSession {
   id                        String    @id @default(cuid())
   userId                    String
@@ -658,7 +679,6 @@ model AuthActionToken {
   @@index([workspaceId, type, usedAt])
   @@index([type, expiresAt])
 }
-
 
 model WorkspaceInvite {
   id          String                @id @default(cuid())
@@ -986,18 +1006,6 @@ model AuditLog {
   @@index([actorUserId])
   @@index([targetType, targetId])
 }
-
-
-
-
-
-
-
-
-
-
-
-
 
 model ConversionRule {
   id                 String                @id @default(cuid())
@@ -1509,6 +1517,10 @@ model Lead {
   ctwaThumbnailUrl   String?
   firstMessageAt     DateTime?
   lastMessageAt      DateTime?
+  /// Entrou só por conexão em observação (Stevo): aparece em Leads e no CRM
+  /// com o selo "Em observação" e nada dele vai à Meta. Volta a false quando
+  /// uma entrada de produção do mesmo contato é registrada.
+  observationOnly    Boolean    @default(false)
   createdAt          DateTime   @default(now())
   updatedAt          DateTime   @updatedAt
 
@@ -1854,6 +1866,17 @@ model InboundWebhookConnection {
   ghlTokenIv            String?
   ghlTokenTag           String?
   ghlTokenKeyVersion    Int?
+  /// Stevo: URL do servidor da instância (ex.: https://<x>.stevo.chat).
+  stevoServerUrl         String?                        @db.VarChar(255)
+  /// Stevo: API Key da instância (header apikey), AES-GCM com a chave de
+  /// payload. Nunca volta em texto puro.
+  stevoApiKeyCiphertext  String?
+  stevoApiKeyIv          String?
+  stevoApiKeyTag         String?
+  stevoApiKeyKeyVersion  Int?
+  /// Stevo: número e nome do perfil lidos no /instance/profile.
+  stevoInstanceNumber    String?                        @db.VarChar(32)
+  stevoProfileName       String?                        @db.VarChar(160)
   /// Meta Cloud only: App ID of the student's own Meta app that delivers this
   /// connection's webhooks (agencies: one app per client BM). Not secret.
   metaAppId             String?
@@ -1874,6 +1897,7 @@ model InboundWebhookConnection {
   replayBatches           InboundWebhookReplayBatch[]
   providerConversionRules ProviderConversionRuleConfig[]
   ruleCreateClaims        ProviderRuleCreateClaim[]
+  stevoChatLabelStates    StevoChatLabelState[]
 
   @@unique([workspaceId, id])
   @@index([workspaceId, removedAt])
