@@ -71,7 +71,7 @@ describe("Stevo: migrations", () => {
       .filter((name) => name.startsWith("20261228"))
       .sort()
       .map((name) => readFileSync(resolve(root, name, "migration.sql"), "utf8"));
-    expect(sql).toHaveLength(4);
+    expect(sql).toHaveLength(5);
     expect(sql[0]).toMatch(/ADD VALUE IF NOT EXISTS 'stevo'/u);
     expect(sql[0]).not.toMatch(/INSERT/u);
     expect(sql[3]).toMatch(/'certified'/u);
@@ -401,17 +401,30 @@ describe.skipIf(!optedIn)("Stevo no PostgreSQL descartável", () => {
     expect(await db.lead.count({ where: { workspaceId: s.ws } })).toBe(0);
   });
 
-  // Defeito conhecido, anterior à Stevo e comum a todos os provedores: o
-  // trigger append-only de ProviderConversionDecisionAudit recusa o DELETE.
-  // Quando a política for decidida, trocar por `it`.
-  it.fails("apagar um lead que já teve regra avaliada", async () => {
+  it("apagar um lead que já teve regra avaliada", async () => {
     const s = await setup();
     await rule(s);
     const contact = phone();
     await receive(s, message(s, contact, { clid: "clid-apagar-regra" }));
     await receive(s, message(s, contact, { fromMe: true, text: "pagamento confirmado" }));
     const lead = await db.lead.findFirstOrThrow({ where: { workspaceId: s.ws } });
+    const audit = { where: { workspaceId: s.ws, leadId: lead.id } };
+    expect(await db.providerConversionDecisionAudit.count(audit)).toBeGreaterThan(0);
+
+    // Alterar é sempre recusado, mesmo em observação.
+    await expect(
+      db.providerConversionDecisionAudit.updateMany({ ...audit, data: { reasonCode: "x" } }),
+    ).rejects.toThrow(/append-only/u);
+    // Lead de produção: a auditoria não pode ser apagada.
+    await db.lead.update({ where: { id: lead.id }, data: { observationOnly: false } });
+    await expect(
+      db.providerConversionDecisionAudit.deleteMany(audit),
+    ).rejects.toThrow(/append-only/u);
+    await db.lead.update({ where: { id: lead.id }, data: { observationOnly: true } });
+
     await leads.deleteLead(s.ws, lead.id, userId);
+    expect(await db.lead.count({ where: { id: lead.id } })).toBe(0);
+    expect(await db.providerConversionDecisionAudit.count(audit)).toBe(0);
   });
 
   it("conversa orgânica nunca vira lead nem conversão", async () => {
