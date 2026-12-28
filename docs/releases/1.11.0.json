@@ -1,0 +1,20 @@
+{
+  "version": "1.11.0",
+  "title": "Stevo: conecte o seu WhatsApp da Stevo e envie conversões por frase e por etiqueta",
+  "summary": "Quem usa a Stevo agora conecta o número direto no painel, com a URL do servidor e a API Key. O lead que chega pelo anúncio aparece em Leads e no CRM, e a frase da equipe ou a etiqueta do WhatsApp viram conversão na Meta. A conexão começa em observação: você confere tudo no painel, sem enviar nada, e libera quando quiser em Ativar envio.",
+  "changes": "Novo card Stevo em Integrações → WhatsApp: informe a URL do servidor e a API Key, clique em Validar e conectar e copie a URL do webhook, mostrada uma única vez com o passo a passo. Uma conexão por número.\nLead de anúncio (clique para o WhatsApp) em Leads e no CRM. Conversa sem anúncio e mensagem de grupo não entram.\nConversões por Frase na conversa e por Etiqueta no WhatsApp também valem para números da Stevo.\nEm observação: os leads aparecem com o selo Em observação e nada vai para a Meta. Só o clique do dono ou admin em Ativar envio libera; criar uma regra nunca ativa a Stevo sozinha. Quem entrou em observação não é enviado depois: só com um novo clique no anúncio.\nEventos recebidos dentro da conexão: veja o que a Stevo mandou, com chaves ocultas, e apague o que quiser.\nSegurança: a API Key fica cifrada e não volta a aparecer, e só endereços da Stevo são aceitos.\nNovo guia docs/setup/stevo.md.",
+  "fixes": "Webhooks: a leitura de uma mensagem podia esperar 30 segundos numa coincidência de tempo, e uma frase enviada logo depois do lead podia não ser reconhecida. Agora a leitura é imediata. Vale para as conexões que recebem por webhook.\nLeads em observação já avaliados por uma regra agora podem ser excluídos em Leads. O histórico dos leads de produção continua protegido.",
+  "requirements": "Mesmas versões de Node, PostgreSQL e Redis. Nenhuma variável obrigatória nova. Opcional: STEVO_ALLOWED_HOST_SUFFIXES, na API, só se o seu servidor da Stevo usa um domínio diferente de .stevo.chat. A API e o web precisam ser atualizados juntos.",
+  "upgradeGuide": "Backup: esta versão tem migrations; tenha uma cópia recente do Postgres antes de atualizar (o backup automático do banco serve).\nMigration: cinco migrations, nesta ordem: 20261228120000_stevo_provider, 20261228120100_stevo_connection_and_labels, 20261228120200_lead_observation_only, 20261228120300_stevo_parser_release e 20261228120400_observation_lead_audit_delete. Rodam com o prisma migrate deploy de sempre, no deploy da API. Nenhuma linha existente é alterada ou apagada.\nVariáveis de ambiente: nenhuma obrigatória. Opcional: STEVO_ALLOWED_HOST_SUFFIXES (domínios aceitos para o servidor da Stevo; o padrão é .stevo.chat).\nPreservação de customizações: atualize pelo Sync fork ou com git pull/merge do main, sem descartar as suas alterações. Se o seu fork tem visual próprio, siga Fork com personalizações em docs/setup/update.md. Marca, footer e licença não mudam.\nVerificação: depois do deploy da API e do web, abra Integrações → WhatsApp → Stevo, conecte o número e cadastre a URL nos Webhooks da instância, com Mensagens e Etiquetas marcadas. Mande um lead por um anúncio: ele aparece em Eventos recebidos, em Leads e no CRM, com o selo Em observação. Confira a rota da Meta do número, clique em Ativar envio e teste com um novo clique no anúncio.",
+  "rollback": "Para voltar, faça o deploy da versão anterior na API e no web. As migrations são aditivas e podem ficar no banco. Antes de voltar, remova as conexões Stevo no painel: o código antigo não conhece esse provedor e pode falhar ao listar as conexões. Limitação: na versão anterior os números da Stevo não recebem leads.",
+  "minVersion": null,
+  "breakingChange": false,
+  "components": "BOTH",
+  "links": [],
+  "tags": [
+    "stevo",
+    "whatsapp",
+    "integracoes",
+    "conversoes"
+  ]
+}
