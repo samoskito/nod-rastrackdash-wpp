@@ -1212,7 +1212,7 @@ export function ScopeStep({
       {draft.origin === "whatsapp_label" && draft.scope === "all_numbers" ? (
         <p className="action-note conversion-scope-note">
           Em “Todos os números”, a etiqueta é reconhecida pelo nome em todas as
-          instâncias Uazapi: escreva o nome igual ao da etiqueta no WhatsApp.
+          conexões da Uazapi e da Stevo: escreva o nome igual ao da etiqueta no WhatsApp.
         </p>
       ) : automation && draft.scope === "specific_numbers" && !connectionLocked ? (
         <p className="action-note conversion-scope-note">
@@ -1278,7 +1278,7 @@ export function ScopeStep({
 
       {wrongAuthor.length > 0 ? (
         <p className="action-note">
-          Mensagens do contato só são lidas na Umbler e na Uazapi; os números
+          Mensagens do contato só são lidas na Umbler, na Uazapi e na Stevo; os números
           das outras plataformas ficam de fora enquanto “Quem pode enviar” for “Somente
           contato”.
         </p>

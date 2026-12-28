@@ -30,6 +30,7 @@ const SELECT_WORKSPACE_MESSAGE =
 const providerLabels: Record<string, string> = {
   uazapi_byo: "Uazapi (BYO)",
   waha: "WAHA",
+  stevo: "Stevo",
   zapi: "Z-API",
   nod_api: "NOD API",
 };

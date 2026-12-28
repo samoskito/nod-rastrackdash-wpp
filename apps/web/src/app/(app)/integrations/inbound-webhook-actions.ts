@@ -9,18 +9,24 @@ import {
   inboundWebhookConnectionRotateSecretResultSchema,
   inboundWebhookConnectionStatusUpdateInputSchema,
   ghlTokenUpdateInputSchema,
+  stevoReceivedEventListSchema,
+  stevoReceivedEventPayloadSchema,
+  type StevoReceivedEventListDto,
+  type StevoReceivedEventPayloadDto,
   type InboundWebhookChannelRoutesUpdateInputDto,
   type InboundWebhookProviderDto,
 } from "@wpptrack/shared";
 import { revalidatePath } from "next/cache";
 import { licenseLockedMessageFor } from "../../../lib/license-locked-message";
-import { serverApiFetch } from "../../../lib/server-api";
+import { isApiRequestError, serverApiFetch } from "../../../lib/server-api";
 
 export type InboundWebhookOneTimeSecret = {
   connectionId: string;
   provider: InboundWebhookProviderDto;
   webhookUrl: string;
   verifyToken?: string;
+  /** Stevo: número e nome do perfil conferidos na instância. */
+  stevo?: { profileName: string | null; instanceNumber: string | null };
 };
 
 export type InboundWebhookActionResult = {
@@ -113,7 +119,17 @@ export async function createInboundWebhookConnectionAction(
               }
             : {}),
         }
-      : { provider, displayName: formText(formData, "displayName") },
+      : provider === "stevo"
+        ? {
+            provider,
+            // Opcional: sem nome, a API usa o nome do perfil.
+            ...(formText(formData, "displayName")
+              ? { displayName: formText(formData, "displayName") }
+              : {}),
+            serverUrl: formText(formData, "serverUrl"),
+            apiKey: formText(formData, "apiKey"),
+          }
+        : { provider, displayName: formText(formData, "displayName") },
   );
 
   if (!input.success) {
@@ -148,14 +164,31 @@ export async function createInboundWebhookConnectionAction(
       ok: true,
       message:
         "Conexão de webhook criada. Copie a URL agora; ela não será exibida novamente.",
-      oneTimeSecret: oneTimeSecretForProvider({
-        connectionId: result.data.connection.id,
-        provider: result.data.connection.provider,
-        webhookUrl: result.data.webhookUrl,
-        secret: result.data.secret,
-      }),
+      oneTimeSecret: {
+        ...oneTimeSecretForProvider({
+          connectionId: result.data.connection.id,
+          provider: result.data.connection.provider,
+          webhookUrl: result.data.webhookUrl,
+          secret: result.data.secret,
+        }),
+        ...(result.data.connection.stevo
+          ? {
+              stevo: {
+                profileName: result.data.connection.stevo.profileName,
+                instanceNumber: result.data.connection.stevo.instanceNumber,
+              },
+            }
+          : {}),
+      },
     };
   } catch (error) {
+    if (input.data.provider === "stevo" && !licenseLockedMessageFor(error)) {
+      const message = stevoRejectionMessage(error, input.data.apiKey);
+      if (message) {
+        return failure(message);
+      }
+    }
+
     if (
       !licenseLockedMessageFor(error) &&
       error instanceof Error &&
@@ -171,6 +204,117 @@ export async function createInboundWebhookConnectionAction(
         "Não foi possível criar a conexão de webhook.",
     );
   }
+}
+
+// A API confere a URL do servidor e a API Key antes de criar: a recusa volta
+// como 409 com uma mensagem em português, mostrada como veio (menos se ela
+// repetir a chave).
+function stevoRejectionMessage(
+  error: unknown,
+  apiKey: string | undefined,
+): string | null {
+  if (!isApiRequestError(error) || error.status !== 409) {
+    return null;
+  }
+
+  const message = error.message.trim();
+
+  return message && !(apiKey && message.includes(apiKey)) ? message : null;
+}
+
+export type StevoEventsResult =
+  | { ok: true; data: StevoReceivedEventListDto }
+  | { ok: false; message: string };
+
+export type StevoEventPayloadResult =
+  | { ok: true; data: StevoReceivedEventPayloadDto }
+  | { ok: false; message: string };
+
+/** Stevo: os últimos 100 eventos recebidos na URL da conexão. */
+export async function loadStevoReceivedEventsAction(
+  connectionId: string,
+): Promise<StevoEventsResult> {
+  const id = idArgument(connectionId);
+  if (!id) {
+    return { ok: false, message: invalidFormMessage };
+  }
+
+  try {
+    const response = await serverApiFetch<unknown>(
+      `/integrations/inbound-webhooks/${encodeURIComponent(id)}/stevo/events`,
+    );
+    const parsed = stevoReceivedEventListSchema.safeParse(response);
+
+    return parsed.success
+      ? { ok: true, data: parsed.data }
+      : { ok: false, message: "Não foi possível ler os eventos recebidos." };
+  } catch {
+    return {
+      ok: false,
+      message: "Não foi possível carregar os eventos recebidos.",
+    };
+  }
+}
+
+/** Stevo: o conteúdo guardado de um evento (chaves e tokens já mascarados). */
+export async function loadStevoReceivedEventPayloadAction(
+  connectionId: string,
+  deliveryId: string,
+): Promise<StevoEventPayloadResult> {
+  const id = idArgument(connectionId);
+  const delivery = idArgument(deliveryId);
+  if (!id || !delivery) {
+    return { ok: false, message: invalidFormMessage };
+  }
+
+  try {
+    const response = await serverApiFetch<unknown>(
+      `/integrations/inbound-webhooks/${encodeURIComponent(id)}/stevo/events/${encodeURIComponent(delivery)}/payload`,
+    );
+    const parsed = stevoReceivedEventPayloadSchema.safeParse(response);
+
+    return parsed.success
+      ? { ok: true, data: parsed.data }
+      : { ok: false, message: "Não foi possível ler os dados deste evento." };
+  } catch {
+    return {
+      ok: false,
+      message: "Não foi possível carregar os dados deste evento.",
+    };
+  }
+}
+
+/** Stevo: apaga os dados guardados de um evento (ele sai da lista). */
+export async function eraseStevoReceivedEventAction(
+  connectionId: string,
+  deliveryId: string,
+): Promise<InboundWebhookActionResult> {
+  const id = idArgument(connectionId);
+  const delivery = idArgument(deliveryId);
+  if (!id || !delivery) {
+    return failure(invalidFormMessage);
+  }
+
+  try {
+    await deleteApiResource(
+      `/integrations/inbound-webhooks/${encodeURIComponent(id)}/stevo/events/${encodeURIComponent(delivery)}`,
+    );
+
+    return { ok: true, message: "Evento apagado." };
+  } catch (error) {
+    return failure(
+      licenseLockedMessageFor(error) ?? "Não foi possível apagar este evento.",
+    );
+  }
+}
+
+function idArgument(value: unknown): string | null {
+  return typeof value === "string" &&
+    value.length > 0 &&
+    value.length <= 255 &&
+    !/[\u0000-\u001f\u007f]/u.test(value)
+    ? value
+    : null;
 }
 
 export async function rotateInboundWebhookSecretAction(

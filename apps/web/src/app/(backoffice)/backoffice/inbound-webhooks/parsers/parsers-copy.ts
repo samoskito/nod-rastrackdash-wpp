@@ -15,6 +15,7 @@ export const parserProviderLabels: Record<
   waha: "WAHA",
   braip: "Braip",
   roichat: "ROI Chat",
+  stevo: "Stevo",
   yampi: "Yampi",
   webhook: "Webhook / n8n",
   gohighlevel: "GoHighLevel",

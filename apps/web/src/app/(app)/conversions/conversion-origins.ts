@@ -63,7 +63,7 @@ export const ruleOriginDefinitions: readonly RuleOriginDefinition[] = [
     description:
       "Quando a equipe (ou o contato, na Umbler) manda uma mensagem com a frase combinada.",
     logoProvider: null,
-    fallbackChannelProviders: ["umbler", "uazapi", "waha"],
+    fallbackChannelProviders: ["umbler", "uazapi", "waha", "stevo"],
     connection: "none",
   },
   {
@@ -71,9 +71,9 @@ export const ruleOriginDefinitions: readonly RuleOriginDefinition[] = [
     kind: "provider",
     label: "Etiqueta no WhatsApp",
     description:
-      "Quando a equipe coloca uma etiqueta no contato, nos números da Uazapi (a WAHA não tem etiquetas).",
+      "Quando a equipe coloca uma etiqueta no contato, nos números da Uazapi e da Stevo (a WAHA não tem etiquetas).",
     logoProvider: "uazapi_byo",
-    fallbackChannelProviders: ["uazapi"],
+    fallbackChannelProviders: ["uazapi", "stevo"],
     connection: "none",
   },
   {
@@ -170,6 +170,7 @@ export const ruleOriginDefinitions: readonly RuleOriginDefinition[] = [
       "waha",
       "roichat",
       "gohighlevel",
+      "stevo",
     ],
     connection: "any",
     // O evento vem do status de cada venda; o valor vem da própria venda.
@@ -194,6 +195,7 @@ export const ruleOriginDefinitions: readonly RuleOriginDefinition[] = [
       "waha",
       "roichat",
       "gohighlevel",
+      "stevo",
     ],
     connection: "any",
     // O evento vem do status de cada venda; o valor vem da própria venda.
@@ -219,6 +221,7 @@ export const ruleOriginDefinitions: readonly RuleOriginDefinition[] = [
       "waha",
       "roichat",
       "gohighlevel",
+      "stevo",
     ],
     connection: "any",
     // O evento vem do campo `event` de cada aviso; o valor (só os produtos)
@@ -247,6 +250,7 @@ export const ruleOriginDefinitions: readonly RuleOriginDefinition[] = [
       "waha",
       "roichat",
       "gohighlevel",
+      "stevo",
     ],
     connection: "any",
     allowedEvents: [...webhookEventNames],
@@ -272,6 +276,7 @@ export const ruleOriginDefinitions: readonly RuleOriginDefinition[] = [
       "waha",
       "roichat",
       "gohighlevel",
+      "stevo",
     ],
     connection: "any",
     allowedEvents: [
@@ -303,6 +308,7 @@ export const ruleOriginDefinitions: readonly RuleOriginDefinition[] = [
       "waha",
       "roichat",
       "gohighlevel",
+      "stevo",
     ],
     connection: "any",
     allowedEvents: [...webhookEventNames],
@@ -392,7 +398,7 @@ export function contactMessageProviders(
   const entry = capabilities?.origins.find(
     (item) => item.origin === "message_phrase",
   );
-  return entry?.authorChannelProviders?.contact ?? ["umbler", "uazapi"];
+  return entry?.authorChannelProviders?.contact ?? ["umbler", "uazapi", "stevo"];
 }
 
 export type RuleLogo = {
@@ -425,6 +431,7 @@ export function hubProviderForInbound(
     case "meta_cloud":
     case "waha":
     case "roichat":
+    case "stevo":
     case "gohighlevel":
       return provider;
     default:
@@ -456,6 +463,8 @@ export function providerDisplayName(provider: string): string {
       return "Unnichat";
     case "roichat":
       return "ROI Chat";
+    case "stevo":
+      return "Stevo";
     case "gohighlevel":
       return "GoHighLevel";
     default:

@@ -1060,7 +1060,7 @@ export function offeredRuleOrigins(input: OriginOfferInput): RuleOriginId[] {
  * Números onde a origem roda: Umbler/Unnichat em todas as conexões do
  * provedor (opcionalmente só uma conexão, ex.: editar uma regra ligada a
  * ela). `authorScope` "contact" restringe aos provedores que leem mensagens
- * do contato (hoje Umbler e Uazapi).
+ * do contato (hoje Umbler, Uazapi e Stevo).
  */
 export function numbersForOrigin(
   origin: RuleOriginId,

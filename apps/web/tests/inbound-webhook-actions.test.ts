@@ -14,6 +14,9 @@ vi.mock("../src/lib/server-api", async (importOriginal) => ({
 import {
   createInboundWebhookChannelAction,
   createInboundWebhookConnectionAction,
+  eraseStevoReceivedEventAction,
+  loadStevoReceivedEventPayloadAction,
+  loadStevoReceivedEventsAction,
   removeInboundWebhookChannelRouteAction,
   removeInboundWebhookConnectionAction,
   rotateInboundWebhookSecretAction,
@@ -21,6 +24,7 @@ import {
   setInboundWebhookChannelStatusAction,
   setInboundWebhookConnectionStatusAction,
 } from "../src/app/(app)/integrations/inbound-webhook-actions";
+import { ApiRequestError } from "../src/lib/server-api";
 
 const firstSecret = "a".repeat(43);
 const rotatedSecret = "b".repeat(43);
@@ -572,6 +576,151 @@ describe("inbound webhook server actions", () => {
     expect(JSON.stringify(result)).not.toContain("payload-secret");
     expect(JSON.stringify(result)).not.toContain("raw-payload-must-not-leak");
     expect(revalidatePath).not.toHaveBeenCalled();
+  });
+});
+
+describe("Stevo server actions", () => {
+  const stevoUrl = `https://api.wpptrack.test/webhooks/inbound/connection_1?token=${firstSecret}`;
+
+  it("creates a Stevo connection with server URL and API Key, the name being optional", async () => {
+    serverApiFetch.mockResolvedValueOnce({
+      connection: {
+        ...connection,
+        provider: "stevo",
+        displayName: "Clinica Exemplo",
+        stevo: {
+          serverUrl: "https://clinica.stevo.chat",
+          apiKeyConfigured: true,
+          instanceNumber: "5511900000001",
+          profileName: "Clinica Exemplo",
+        },
+      },
+      secret: firstSecret,
+      webhookUrl: stevoUrl,
+    });
+
+    const result = await createInboundWebhookConnectionAction(
+      form({
+        provider: "stevo",
+        displayName: "   ",
+        serverUrl: " https://clinica.stevo.chat ",
+        apiKey: "chave-ficticia-123",
+      }),
+    );
+
+    expect(JSON.parse(serverApiFetch.mock.calls[0]?.[1]?.body)).toEqual({
+      provider: "stevo",
+      serverUrl: "https://clinica.stevo.chat",
+      apiKey: "chave-ficticia-123",
+    });
+    expect(result.oneTimeSecret).toEqual({
+      connectionId: "connection_1",
+      provider: "stevo",
+      webhookUrl: stevoUrl,
+      stevo: { profileName: "Clinica Exemplo", instanceNumber: "5511900000001" },
+    });
+    expect(JSON.stringify(result)).not.toContain("chave-ficticia-123");
+  });
+
+  it("sends the optional name when given and rejects a non-https server", async () => {
+    serverApiFetch.mockResolvedValueOnce({
+      connection: { ...connection, provider: "stevo" },
+      secret: firstSecret,
+      webhookUrl: stevoUrl,
+    });
+    await createInboundWebhookConnectionAction(
+      form({
+        provider: "stevo",
+        displayName: "Comercial",
+        serverUrl: "https://clinica.stevo.chat",
+        apiKey: "chave-ficticia-123",
+      }),
+    );
+    expect(JSON.parse(serverApiFetch.mock.calls[0]?.[1]?.body).displayName).toBe(
+      "Comercial",
+    );
+
+    serverApiFetch.mockClear();
+    const rejected = await createInboundWebhookConnectionAction(
+      form({
+        provider: "stevo",
+        serverUrl: "http://clinica.stevo.chat",
+        apiKey: "chave-ficticia-123",
+      }),
+    );
+    expect(rejected.ok).toBe(false);
+    expect(serverApiFetch).not.toHaveBeenCalled();
+  });
+
+  it("shows the API's 409 validation message as-is", async () => {
+    serverApiFetch.mockRejectedValueOnce(
+      new ApiRequestError(
+        "API Key recusada pela Stevo. Confira e tente de novo.",
+        409,
+      ),
+    );
+
+    const result = await createInboundWebhookConnectionAction(
+      form({
+        provider: "stevo",
+        serverUrl: "https://clinica.stevo.chat",
+        apiKey: "chave-ficticia-123",
+      }),
+    );
+
+    expect(result).toEqual({
+      ok: false,
+      message: "API Key recusada pela Stevo. Confira e tente de novo.",
+    });
+  });
+
+  it("lists, reads and erases received events through the connection endpoints", async () => {
+    serverApiFetch.mockResolvedValueOnce({
+      connectionId: "connection_1",
+      observation: true,
+      items: [
+        {
+          deliveryId: "delivery_1",
+          receivedAt: "2026-12-14T12:00:00.000Z",
+          attemptCount: 1,
+          eventType: "Message",
+          status: "processed",
+          classification: null,
+          outcome: "Mensagem de lead de anúncio registrada em observação",
+          hasCtwa: true,
+        },
+      ],
+    });
+    const listed = await loadStevoReceivedEventsAction("connection_1");
+    expect(serverApiFetch).toHaveBeenLastCalledWith(
+      "/integrations/inbound-webhooks/connection_1/stevo/events",
+    );
+    expect(listed.ok && listed.data.items).toHaveLength(1);
+
+    serverApiFetch.mockResolvedValueOnce({
+      deliveryId: "delivery_1",
+      payload: { event: "Message" },
+      message: null,
+    });
+    const payload = await loadStevoReceivedEventPayloadAction(
+      "connection_1",
+      "delivery_1",
+    );
+    expect(serverApiFetch).toHaveBeenLastCalledWith(
+      "/integrations/inbound-webhooks/connection_1/stevo/events/delivery_1/payload",
+    );
+    expect(payload.ok && payload.data.payload).toEqual({ event: "Message" });
+
+    serverApiFetch.mockResolvedValueOnce(undefined);
+    const erased = await eraseStevoReceivedEventAction(
+      "connection_1",
+      "delivery_1",
+    );
+    expect(serverApiFetch).toHaveBeenLastCalledWith(
+      "/integrations/inbound-webhooks/connection_1/stevo/events/delivery_1",
+      { method: "DELETE" },
+    );
+    expect(erased.ok).toBe(true);
   });
 });
 

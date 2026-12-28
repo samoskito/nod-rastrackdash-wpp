@@ -187,6 +187,7 @@ const ruleProviderLabels: Record<string, string> = {
   braip: "Braip",
   yampi: "Yampi",
   roichat: "RoiChat",
+  stevo: "Stevo",
   uazapi: "NOD API",
   waha: "WAHA",
 };

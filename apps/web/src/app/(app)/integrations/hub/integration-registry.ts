@@ -109,6 +109,7 @@ export const integrationProviderIds = [
   "zapi",
   "meta_cloud",
   "roichat",
+  "stevo",
   "gohighlevel",
   "umbler",
   "gupshup",
@@ -138,6 +139,7 @@ export type InboundIntegrationProvider =
   | "data_crazy"
   | "unnichat"
   | "roichat"
+  | "stevo"
   | "gohighlevel";
 
 export type CrmIntegrationProvider = "kommo" | "pipedrive";
@@ -218,6 +220,8 @@ const logoAssets: Record<IntegrationProviderId, LogoAsset> = {
   meta_cloud: { file: "meta.svg", surface: "dark" },
   // Neutral wordmark. PENDENTE: official ROI Chat logo.
   roichat: { file: "roichat.svg", surface: "dark" },
+  // Neutral wordmark. PENDENTE: logo oficial da Stevo.
+  stevo: { file: "stevo.svg", surface: "dark" },
   // White GoHighLevel logo, approved for dark backgrounds (SOURCES.md).
   gohighlevel: { file: "gohighlevel.svg", surface: "dark" },
   umbler: { file: "umbler.svg", surface: "light" },
@@ -295,6 +299,19 @@ export const integrationProviders: readonly IntegrationProviderDefinition[] = [
     description:
       "Receba as conversas de anúncio e as compras que chegam no ROI Chat (API oficial do WhatsApp), com uma URL por número.",
     gate: { kind: "inbound_provider", provider: "roichat" },
+  },
+  {
+    // WhatsApp não oficial (Stevo): conecta pela URL do servidor e a API Key.
+    // Começa em observação; o dono ativa o envio.
+    id: "stevo",
+    name: "Stevo",
+    category: "whatsapp_official",
+    logo: integrationLogoPath("stevo"),
+    initials: "ST",
+    logoSurface: logoSurface("stevo"),
+    description:
+      "Receba as conversas de anúncio do seu WhatsApp na Stevo, conectando pela URL do servidor e a API Key.",
+    gate: { kind: "inbound_provider", provider: "stevo" },
   },
   {
     // Porte do SaaS (#130, e279af76): o Workflow da localização avisa a

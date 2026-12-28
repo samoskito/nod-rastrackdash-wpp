@@ -71,6 +71,9 @@ import { MetaConversionDestinationForm } from "./meta-conversion-destination-for
 import {
   createInboundWebhookChannelAction,
   createInboundWebhookConnectionAction,
+  eraseStevoReceivedEventAction,
+  loadStevoReceivedEventPayloadAction,
+  loadStevoReceivedEventsAction,
   removeInboundWebhookConnectionAction,
   rotateInboundWebhookSecretAction,
   saveInboundWebhookChannelRoutesAction,
@@ -1452,6 +1455,11 @@ export default async function IntegrationsPage({
         updateGoHighLevelTokenAction={
           updateInboundWebhookGoHighLevelTokenAction
         }
+        stevoEventsActions={{
+          load: loadStevoReceivedEventsAction,
+          loadPayload: loadStevoReceivedEventPayloadAction,
+          erase: eraseStevoReceivedEventAction,
+        }}
         licenseLocked={licenseLocked}
         instanceActivities={whatsappConnectionActivities}
       />
@@ -1500,6 +1508,22 @@ export default async function IntegrationsPage({
         scopeDescription:
           "Informe o nome e o número, gere a URL do número e cadastre-a no ROI Chat.",
       })}
+    </div>
+  );
+  // Stevo (WhatsApp não oficial): URL do servidor + API Key. Começa em
+  // observação; os leads aparecem em Leads e no CRM com o selo.
+  const stevoPanel = (
+    <div className="integration-modal-stack">
+      <div className="integration-modal-note">
+        <strong>Conecte pela URL do servidor e a API Key</strong>
+        <p className="muted">
+          Conferimos os dados na Stevo e mostramos o número conectado. A conexão
+          começa em observação: os leads aparecem em Leads e no CRM com o selo
+          “Em observação” e nada vai para a Meta nem para o Google até você
+          clicar em “Ativar envio”.
+        </p>
+      </div>
+      {inboundPanel("stevo")}
     </div>
   );
   // GoHighLevel (porte do SaaS e279af76): a conexão recebe a entrada do lead
@@ -2186,6 +2210,7 @@ export default async function IntegrationsPage({
     ...comingSoonPanels,
     meta_cloud: inboundPanel("meta_cloud"),
     roichat: roichatPanel,
+    stevo: stevoPanel,
     gohighlevel: goHighLevelPanel,
     umbler: automationUrlsPanel("umbler"),
     gupshup: inboundPanel("gupshup"),
@@ -2395,6 +2420,7 @@ export default async function IntegrationsPage({
           zapi: [rulesLink],
           meta_cloud: [rulesLink],
           roichat: [rulesLink],
+          stevo: [rulesLink],
           gohighlevel: [rulesLink],
           umbler: [rulesLink],
           gupshup: [rulesLink],

@@ -51,6 +51,10 @@ import {
 } from "./inbound-webhook-labels";
 import { UnnichatEntrySetupPanel } from "./unnichat-setup";
 import { RoichatSetupPanel } from "./roichat-setup";
+import {
+  StevoReceivedEvents,
+  type StevoEventsActions,
+} from "./stevo-received-events";
 
 type InboundWebhookAction = (
   formData: FormData,
@@ -85,6 +89,8 @@ export type InboundWebhookPanelProps = {
   saveRoutesAction: InboundWebhookAction;
   /** GoHighLevel: salva/remove o token opcional (só escrita) da conexão. */
   updateGoHighLevelTokenAction?: InboundWebhookAction;
+  /** Stevo: listar, ver e apagar os eventos recebidos na URL da conexão. */
+  stevoEventsActions?: StevoEventsActions;
   /**
    * Scopes the panel to one platform (Integrations hub modal): only its
    * connections are listed and the create form is fixed to it.
@@ -121,6 +127,7 @@ export function inboundWebhookProviderLabel(provider: string): string {
     umbler: "Umbler Talk",
     unnichat: "Unnichat",
     roichat: "ROI Chat",
+    stevo: "Stevo",
     gohighlevel: "GoHighLevel",
     uazapi: "Uazapi",
   };
@@ -139,6 +146,8 @@ const inboundPasteInstructions: Record<string, string> = {
     "Cole esta URL na chamada HTTP do fluxo do Unnichat que recebe a conversa do anúncio.",
   roichat:
     "Cole esta URL no webhook deste número no ROI Chat: ela recebe a entrada do lead que veio do anúncio e a compra.",
+  stevo:
+    "Na Stevo, abra Webhooks da instância, cole esta URL, marque Mensagens e Etiquetas e salve.",
   gohighlevel:
     "No GoHighLevel, crie um Workflow da localização (gatilho de contato/conversa) com a ação Webhook (POST) e cole esta URL: ela recebe a entrada do lead que veio do anúncio.",
 };
@@ -181,6 +190,7 @@ function allowsManualChannelRegistration(provider: string): boolean {
     provider !== "data_crazy" &&
     provider !== "unnichat" &&
     provider !== "roichat" &&
+    provider !== "stevo" &&
     provider !== "gohighlevel"
   );
 }
@@ -192,6 +202,9 @@ function createDescription(provider: string, allowCreate: boolean): string {
   }
   if (provider === "roichat") {
     return "Dê um nome e informe o número de WhatsApp atendido pelo ROI Chat. Cada número tem a própria URL, que recebe a entrada do lead que veio do anúncio e a compra.";
+  }
+  if (provider === "stevo") {
+    return "Informe a URL do servidor e a API Key, valide e cadastre a URL gerada nos Webhooks da instância, na Stevo.";
   }
   if (provider === "gohighlevel") {
     return "Dê um nome e informe o ID da localização do GoHighLevel e o WhatsApp do cliente atendido nela. Uma conexão por localização; só contatos vindos de anúncio (CTWA) viram lead.";
@@ -218,6 +231,7 @@ export function InboundWebhookPanel({
   setChannelStatusAction,
   saveRoutesAction,
   updateGoHighLevelTokenAction,
+  stevoEventsActions,
   provider: scopedProvider,
   allowCreate = true,
   defaultCreateOpen,
@@ -431,7 +445,7 @@ export function InboundWebhookPanel({
       ) : null}
       {createOpen && canCreate ? (
         <form
-          className={`inbound-webhook-create${selectedCreateProvider === "unnichat" || selectedCreateProvider === "roichat" || selectedCreateProvider === "gohighlevel" ? " has-phone" : ""}`}
+          className={`inbound-webhook-create${selectedCreateProvider === "unnichat" || selectedCreateProvider === "roichat" || selectedCreateProvider === "gohighlevel" || selectedCreateProvider === "stevo" ? " has-phone" : ""}`}
           onSubmit={handleCreate}
         >
           {scopedProvider ? (
@@ -456,13 +470,21 @@ export function InboundWebhookPanel({
             </label>
           )}
           <label>
-            <span className="field-label">Nome da conexão</span>
+            <span className="field-label">
+              {selectedCreateProvider === "stevo"
+                ? "Nome da conexão (opcional)"
+                : "Nome da conexão"}
+            </span>
             <input
               name="displayName"
               minLength={2}
               maxLength={120}
-              placeholder="Ex.: Comercial - unidade 1"
-              required
+              placeholder={
+                selectedCreateProvider === "stevo"
+                  ? "Em branco, usamos o nome do WhatsApp"
+                  : "Ex.: Comercial - unidade 1"
+              }
+              required={selectedCreateProvider !== "stevo"}
               disabled={pendingAction === "create"}
             />
           </label>
@@ -486,6 +508,41 @@ export function InboundWebhookPanel({
                 o telefone do lead. Para dois números, crie duas conexões.
               </span>
             </label>
+          ) : null}
+          {selectedCreateProvider === "stevo" ? (
+            <>
+              <label>
+                <span className="field-label">URL do servidor</span>
+                <input
+                  name="serverUrl"
+                  type="url"
+                  inputMode="url"
+                  autoComplete="off"
+                  spellCheck={false}
+                  maxLength={255}
+                  placeholder="https://suaempresa.stevo.chat"
+                  required
+                  disabled={pendingAction === "create"}
+                />
+              </label>
+              <label>
+                <span className="field-label">API Key</span>
+                <input
+                  name="apiKey"
+                  aria-label="API Key"
+                  type="password"
+                  autoComplete="off"
+                  spellCheck={false}
+                  maxLength={512}
+                  required
+                  aria-describedby="stevo-api-key-help"
+                  disabled={pendingAction === "create"}
+                />
+                <span id="stevo-api-key-help" className="field-help muted">
+                  Fica guardada com criptografia e não volta a aparecer.
+                </span>
+              </label>
+            </>
           ) : null}
           {selectedCreateProvider === "roichat" ? (
             <label>
@@ -561,7 +618,13 @@ export function InboundWebhookPanel({
             }
           >
             <Webhook size={16} aria-hidden="true" />
-            {pendingAction === "create" ? "Criando..." : "Gerar webhook"}
+            {selectedCreateProvider === "stevo"
+              ? pendingAction === "create"
+                ? "Validando..."
+                : "Validar e conectar"
+              : pendingAction === "create"
+                ? "Criando..."
+                : "Gerar webhook"}
           </button>
         </form>
       ) : null}
@@ -637,12 +700,32 @@ export function InboundWebhookPanel({
                         </PresentationMask>
                       </strong>
                       <span>
-                        {inboundWebhookProviderLabel(connection.provider)} -{" "}
-                        {connectionStatusLabel(connection.status)}
+                        {inboundWebhookProviderLabel(connection.provider)}
+                        {/* Stevo em observação: o selo ao lado já diz. */}
+                        {connection.provider === "stevo" &&
+                        connection.status === "observation"
+                          ? null
+                          : ` - ${connectionStatusLabel(connection.status)}`}
+                        {connection.stevo &&
+                        (connection.stevo.profileName ||
+                          connection.stevo.instanceNumber) ? (
+                          <PresentationMask placeholder="Número oculto">
+                            {` - ${[
+                              connection.stevo.profileName,
+                              connection.stevo.instanceNumber,
+                            ]
+                              .filter(Boolean)
+                              .join(" · ")}`}
+                          </PresentationMask>
+                        ) : null}
                       </span>
                     </div>
                   </div>
                   <div className="inbound-connection-health">
+                    {connection.provider === "stevo" &&
+                    connection.status === "observation" ? (
+                      <span className="event-chip neutral">Em observação</span>
+                    ) : null}
                     <span className="inbound-connection-signal">
                       {overview.counters.eligibleRouted} roteados
                     </span>
@@ -738,6 +821,13 @@ export function InboundWebhookPanel({
                       licenseLocked={licenseLocked}
                     />
                   ) : null}
+                  {connection.provider === "stevo" && stevoEventsActions ? (
+                    <StevoReceivedEvents
+                      connectionId={connection.id}
+                      canManage={canManage}
+                      actions={stevoEventsActions}
+                    />
+                  ) : null}
                   {connection.provider === "gohighlevel" &&
                   updateGoHighLevelTokenAction ? (
                     <GoHighLevelTokenSection
@@ -806,7 +896,11 @@ export function InboundWebhookPanel({
                               // Fase 6.1c: retomar volta a enviar.
                               status:
                                 connection.status === "paused"
-                                  ? capabilities.productionEnabled
+                                  ? capabilities.productionEnabled &&
+                                    // Stevo que o dono nunca ativou volta
+                                    // para observação, sem enviar.
+                                    (connection.provider !== "stevo" ||
+                                      connection.productionActivatedAt !== null)
                                     ? "production"
                                     : "observation"
                                   : "paused",
@@ -910,7 +1004,9 @@ export function InboundWebhookPanel({
                       <p className="muted inbound-channel-empty">
                         {connection.provider === "data_crazy"
                           ? "O canal aparece sozinho quando o primeiro webhook do Data Crazy chegar; a partir daí ele já envia e pode receber regras."
-                          : connection.provider === "unnichat"
+                          : connection.provider === "stevo"
+                            ? "O número aparece aqui depois que a conexão é conferida na Stevo. Se não aparecer, remova a conexão e conecte de novo."
+                            : connection.provider === "unnichat"
                             ? "Esta conexão ainda não tem o número do cliente. Remova-a e crie de novo informando o número de WhatsApp atendido pelo Unnichat."
                             : connection.provider === "roichat"
                               ? "Esta conexão ainda não tem o número do cliente. Remova-a e crie de novo informando o número de WhatsApp atendido pelo ROI Chat."
@@ -1105,10 +1201,30 @@ export function InboundWebhookOneTimeSecretPanel({
               ? "URL e token exibidos uma única vez"
               : "URL exibida uma única vez"}
           </span>
+          {secret.stevo &&
+          (secret.stevo.profileName || secret.stevo.instanceNumber) ? (
+            <span className="status-chip success">
+              Conectado:{" "}
+              {[secret.stevo.profileName, secret.stevo.instanceNumber]
+                .filter(Boolean)
+                .join(" · ")}
+            </span>
+          ) : null}
           <strong>
-            Cadastre este webhook {providerPreposition} {providerLabel} agora
+            {secret.provider === "stevo"
+              ? "Cadastre esta URL nos Webhooks da sua instância agora"
+              : `Cadastre este webhook ${providerPreposition} ${providerLabel} agora`}
           </strong>
-          <p className="muted">{inboundPasteInstruction(secret.provider)}</p>
+          {secret.provider === "stevo" ? (
+            <ol className="provider-conversion-payload-steps">
+              <li>Na Stevo, abra Webhooks da instância.</li>
+              <li>Cole a URL abaixo.</li>
+              <li>Marque Mensagens e Etiquetas.</li>
+              <li>Salve.</li>
+            </ol>
+          ) : (
+            <p className="muted">{inboundPasteInstruction(secret.provider)}</p>
+          )}
         </div>
         <button
           className="icon-button"

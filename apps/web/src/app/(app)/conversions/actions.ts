@@ -175,7 +175,7 @@ const curatedMessages: Readonly<Record<string, string>> = {
   "Um ou mais canais não pertencem a este workspace":
     "Um dos números escolhidos não pertence a esta conta.",
   "Etiquetas so estao disponiveis em numeros com etiquetas do WhatsApp":
-    "Etiquetas só funcionam em números Uazapi, que têm etiquetas do WhatsApp.",
+    "Etiquetas só funcionam em números da Uazapi e da Stevo, que têm etiquetas do WhatsApp.",
   "Um ou mais numeros nao suportam esta origem de regra":
     "Um dos números escolhidos ainda não funciona com esta origem de regra.",
   "Cada combinacao de atributos do catalogo deve ser unica":
