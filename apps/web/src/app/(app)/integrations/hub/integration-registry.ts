@@ -56,7 +56,7 @@ export const integrationTabs: readonly IntegrationTabDefinition[] = [
     hash: "integracao-whatsapp",
     hashAliases: [],
     description:
-      "Por onde as conversas dos anúncios chegam: a sua instância Uazapi, a sua WAHA (motor GoWS) ou a API oficial do WhatsApp (Cloud API), conectada direto à Meta. Z-API e NOD API estão em breve.",
+      "Por onde as conversas dos anúncios chegam: a sua instância Uazapi, a sua WAHA (motor GoWS), a sua Stevo ou a API oficial do WhatsApp (Cloud API), conectada direto à Meta. Z-API e NOD API estão em breve.",
     categories: ["whatsapp_number", "whatsapp_official"],
   },
   {
@@ -305,7 +305,7 @@ export const integrationProviders: readonly IntegrationProviderDefinition[] = [
     // Começa em observação; o dono ativa o envio.
     id: "stevo",
     name: "Stevo",
-    category: "whatsapp_official",
+    category: "whatsapp_number",
     logo: integrationLogoPath("stevo"),
     initials: "ST",
     logoSurface: logoSurface("stevo"),

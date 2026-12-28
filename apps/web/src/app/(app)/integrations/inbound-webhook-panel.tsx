@@ -821,13 +821,6 @@ export function InboundWebhookPanel({
                       licenseLocked={licenseLocked}
                     />
                   ) : null}
-                  {connection.provider === "stevo" && stevoEventsActions ? (
-                    <StevoReceivedEvents
-                      connectionId={connection.id}
-                      canManage={canManage}
-                      actions={stevoEventsActions}
-                    />
-                  ) : null}
                   {connection.provider === "gohighlevel" &&
                   updateGoHighLevelTokenAction ? (
                     <GoHighLevelTokenSection
@@ -1156,6 +1149,13 @@ export function InboundWebhookPanel({
                         Abrir Conversões
                       </Link>
                     </section>
+                  ) : null}
+                  {connection.provider === "stevo" && stevoEventsActions ? (
+                    <StevoReceivedEvents
+                      connectionId={connection.id}
+                      canManage={canManage}
+                      actions={stevoEventsActions}
+                    />
                   ) : null}
                 </div>
               </details>

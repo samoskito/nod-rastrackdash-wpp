@@ -44,7 +44,11 @@ Em cada evento, **Ver dados recebidos** mostra o que a Stevo enviou (chaves e to
 
 ## 5. Ative o envio
 
-Com os eventos conferidos, o dono ou admin clica em **Ativar envio** dentro da conexão, como nas outras conexões.
+1. Na própria conexão, abra o número e confira o **Roteamento Meta**: precisa haver ao menos uma rota salva (a BM do cliente). Sem rota, o painel avisa e não ativa.
+2. O dono ou admin clica em **Ativar envio**. Um clique ativa a conexão e o número.
+3. Faça um teste com um **lead novo** (novo clique no anúncio). Quem entrou durante a observação continua marcado **Em observação** e não é enviado depois, mesmo que receba a frase ou a etiqueta.
+
+Criar ou editar uma regra em **Conversões** nunca ativa a Stevo sozinha.
 
 ## O que a plataforma lê
 

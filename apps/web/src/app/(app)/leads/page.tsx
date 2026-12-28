@@ -485,8 +485,12 @@ export default async function LeadsPage({
                       <td>
                         <span className={`event-chip${lifecycleTone(lead)}`}>
                           {lifecycleLabel(lead)}
-                          {lead.stageObservation ? " · Em observação" : ""}
                         </span>
+                        {lead.stageObservation ? (
+                          <span className="lead-stage-observation">
+                            Em observação
+                          </span>
+                        ) : null}
                       </td>
                       <td className="lead-date-cell">
                         {lastTouchLabel(lead.firstMessageAt)}

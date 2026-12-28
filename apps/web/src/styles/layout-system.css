@@ -8133,3 +8133,17 @@ body {
 .kinbox-script-guide .button {
   width: auto;
 }
+
+/* Leads: selo de observação em linha própria, sem invadir a coluna da data. */
+.lead-stage-observation {
+  display: block;
+  margin-top: 6px;
+  color: var(--ink-muted);
+  font-size: 11px;
+}
+
+.stevo-received-events .compact-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
