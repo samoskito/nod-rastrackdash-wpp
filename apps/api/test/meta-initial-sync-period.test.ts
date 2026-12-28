@@ -133,6 +133,7 @@ describe("MetaInitialSyncPeriodService", () => {
                 "unnichat",
                 // Fase 6.8: ROI Chat numbers anchor the first sync too.
                 "roichat",
+                "stevo",
               ],
             },
             removedAt: null,

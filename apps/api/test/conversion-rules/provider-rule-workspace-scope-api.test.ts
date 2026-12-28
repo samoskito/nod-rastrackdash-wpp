@@ -1735,9 +1735,9 @@ describe("provider rules API: Conversões screen support", () => {
         ]),
       ),
     ).toEqual({
-      message_phrase: ["umbler", "uazapi", "waha"],
-      structured_catalog: ["umbler", "uazapi", "waha"],
-      whatsapp_label: ["uazapi"],
+      message_phrase: ["umbler", "uazapi", "waha", "stevo"],
+      structured_catalog: ["umbler", "uazapi", "waha", "stevo"],
+      whatsapp_label: ["uazapi", "stevo"],
       automation_umbler: ["umbler"],
       // Fase 4a: a Payt sale may belong to any WhatsApp number (Unnichat
       // numbers included since Fase 4b).
@@ -1753,6 +1753,7 @@ describe("provider rules API: Conversões screen support", () => {
         "roichat",
         // GoHighLevel (porte do SaaS): a location number too.
         "gohighlevel",
+        "stevo",
       ],
       // Fase 4b: the Unnichat automation runs on its own connection number.
       automation_unnichat: ["unnichat"],
@@ -1767,6 +1768,7 @@ describe("provider rules API: Conversões screen support", () => {
         "waha",
         "roichat",
         "gohighlevel",
+        "stevo",
       ],
       // Fase 6.8: the ROI Chat purchase runs on the ROI Chat numbers.
       automation_roichat: ["roichat"],
@@ -1784,6 +1786,7 @@ describe("provider rules API: Conversões screen support", () => {
         "waha",
         "roichat",
         "gohighlevel",
+        "stevo",
       ],
       // Webhook / n8n (porte do SaaS 098d0950): a lead of any WhatsApp
       // connection of the student.
@@ -1797,6 +1800,7 @@ describe("provider rules API: Conversões screen support", () => {
         "waha",
         "roichat",
         "gohighlevel",
+        "stevo",
       ],
       // XMAX CRM: same model (the XMAX creates no lead).
       automation_xmax: [
@@ -1809,6 +1813,7 @@ describe("provider rules API: Conversões screen support", () => {
         "waha",
         "roichat",
         "gohighlevel",
+        "stevo",
       ],
       // Kinbox: same model (Kinbox creates no lead).
       automation_kinbox: [
@@ -1821,6 +1826,7 @@ describe("provider rules API: Conversões screen support", () => {
         "waha",
         "roichat",
         "gohighlevel",
+        "stevo",
       ],
     });
     expect(
@@ -1829,7 +1835,7 @@ describe("provider rules API: Conversões screen support", () => {
     expect(
       capabilities.origins.find((origin) => origin.origin === "message_phrase")
         ?.authorChannelProviders,
-    ).toEqual({ team: ["umbler", "uazapi", "waha"], contact: ["umbler", "uazapi"] });
+    ).toEqual({ team: ["umbler", "uazapi", "waha", "stevo"], contact: ["umbler", "uazapi", "stevo"] });
     expect(
       capabilities.origins.find((origin) => origin.origin === "automation_payt"),
     ).toMatchObject({
