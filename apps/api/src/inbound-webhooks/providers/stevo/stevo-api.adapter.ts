@@ -2,13 +2,13 @@ import { Inject, Injectable, Optional } from "@nestjs/common";
 import { normalizePhoneIdentity } from "../../../common/phone/phone-identity";
 
 /**
- * Stevo (WhatsApp nao oficial, derivado do Evolution GO / whatsmeow), sem
- * documentacao publica. So leitura, com a API Key da instancia no header
- * `apikey`:
+ * Stevo, API Alternativa / SM v2 (https://docs.stevo.chat). Cada instancia tem
+ * o proprio servidor e a propria API Key (card "Dados para integracao" da
+ * instancia). So leitura, com a API Key no header `apikey`:
  *
  *   GET <serverUrl>/instance/profile  -> jid, number, profileName (400
  *                                        "Session not logged in" desconectada)
- *   GET <serverUrl>/label             -> etiquetas da instancia (id -> nome)
+ *   GET <serverUrl>/label/list        -> etiquetas da instancia (id -> nome)
  *
  * O host vem do cliente, entao so e aceito https num dominio permitido
  * (padrao `.stevo.chat`; STEVO_ALLOWED_HOST_SUFFIXES amplia), sem redirect,
@@ -46,7 +46,7 @@ export class StevoApiError extends Error {
 export function stevoApiErrorMessage(code: StevoApiErrorCode): string {
   switch (code) {
     case "stevo_server_url_invalid":
-      return "URL do servidor Stevo inválida. Use o endereço https da sua instância (ex.: https://suaempresa.stevo.chat).";
+      return "Servidor Stevo inválido. Copie o Servidor em Dados para integração, na instância (ex.: sm-exemplo.stevo.chat).";
     case "stevo_unauthorized":
       return "A Stevo recusou a API Key. Copie de novo a API Key da instância no painel da Stevo.";
     case "stevo_not_logged_in":
@@ -214,7 +214,7 @@ export class StevoApiAdapter {
   }
 
   async listLabels(serverUrl: string, apiKey: string): Promise<StevoLabel[]> {
-    return readStevoLabels(await this.get(serverUrl, "/label", apiKey));
+    return readStevoLabels(await this.get(serverUrl, "/label/list", apiKey));
   }
 
   private async get(

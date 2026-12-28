@@ -93,9 +93,13 @@ export function CrmCardBody({
         {card.observation ? (
           <span
             className="crm-origin-badge crm-card-observation"
-            title="Regra em observação: nada foi enviado à Meta"
+            title={
+              card.notSentToMeta
+                ? "Este lead não foi enviado à Meta"
+                : "Regra em observação: nada foi enviado à Meta"
+            }
           >
-            Em observação
+            {card.notSentToMeta ? "Não enviado à Meta" : "Em observação"}
           </span>
         ) : null}
         {options.showValue && card.valueCents != null ? (

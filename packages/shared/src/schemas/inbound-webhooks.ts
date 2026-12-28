@@ -237,12 +237,21 @@ const inboundWebhookConnectedPhoneSchema = z
 export const stevoServerUrlSchema = z
   .string()
   .trim()
-  .min(8)
   .max(255)
-  .url("URL do servidor inválida")
-  .refine((value) => /^https:\/\//iu.test(value), {
-    message: "Use o endereço https do servidor Stevo",
-  });
+  // O painel da Stevo mostra só o host ("sm-exemplo.stevo.chat").
+  .transform((value) =>
+    /^[a-z][a-z0-9+.-]*:/iu.test(value) ? value : `https://${value}`,
+  )
+  .pipe(
+    z
+      .string()
+      .min(8)
+      .max(255)
+      .url("Servidor inválido")
+      .refine((value) => /^https:\/\//iu.test(value), {
+        message: "Use o endereço https do servidor Stevo",
+      }),
+  );
 export const stevoApiKeySchema = z
   .string()
   .trim()
@@ -281,7 +290,7 @@ export const inboundWebhookConnectionCreateInputSchema = z
       context.addIssue({
         code: z.ZodIssueCode.custom,
         path: ["serverUrl"],
-        message: "Informe a URL do servidor Stevo",
+        message: "Informe o Servidor da instância Stevo",
       });
     }
     if (stevo && !input.apiKey) {

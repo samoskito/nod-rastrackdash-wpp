@@ -1,5 +1,6 @@
 import { boundedString } from "../inbound-webhook-delivery-identity";
-import { stevoJid, stevoJidPhone } from "./stevo-v1.parser";
+import { normalizePhoneIdentity } from "../../../common/phone/phone-identity";
+import { isStevoGroupJid, stevoJid, stevoJidPhone } from "./stevo-v1.parser";
 
 /**
  * Etiqueta aplicada/removida numa conversa (whatsmeow
@@ -13,9 +14,10 @@ import { stevoJid, stevoJidPhone } from "./stevo-v1.parser";
  *     FromFullSync bool
  *   }
  *
- * PENDENTE: nao ha exemplo real da Stevo. O leitor aceita as grafias comuns
- * (Go struct, camelCase, snake_case, protobuf JSON) e o payload bruto fica
- * guardado em "Eventos recebidos" para conferencia.
+ * Formato documentado pela Stevo (docs.stevo.chat, eventos de webhook):
+ *   { jid, remoteJid, number, lid, labelId, timestamp, labeled }
+ * O leitor aceita tambem as outras grafias (Go struct, snake_case, protobuf
+ * JSON). Quando `jid` chega como @lid, o telefone vem de remoteJid/number.
  */
 export type StevoLabelAssociation = {
   labelId: string;
@@ -111,10 +113,17 @@ export function readStevoLabelAssociation(
     boolValue(typeof body.Action === "string" ? body.Action : undefined);
   if (labeled === null) return null;
   const jidValue = pickValue(body, JID_KEYS);
+  const remoteJid = pickValue(body, ["remoteJid", "RemoteJid"]);
+  const group = isStevoGroupJid(jidValue) || isStevoGroupJid(remoteJid);
+  const number = boundedString(pickValue(body, ["number", "Number"]), 32);
   return {
     labelId,
     labeled,
-    phone: stevoJidPhone(jidValue),
+    phone: group
+      ? null
+      : (stevoJidPhone(jidValue) ??
+        stevoJidPhone(remoteJid) ??
+        (number ? (normalizePhoneIdentity(number) ?? null) : null)),
     chatJid: stevoJid(jidValue),
     occurredAt: dateValue(pickValue(body, ["Timestamp", "timestamp"])),
     fromFullSync:

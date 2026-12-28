@@ -301,8 +301,8 @@ export const integrationProviders: readonly IntegrationProviderDefinition[] = [
     gate: { kind: "inbound_provider", provider: "roichat" },
   },
   {
-    // WhatsApp não oficial (Stevo): conecta pela URL do servidor e a API Key.
-    // Começa em observação; o dono ativa o envio.
+    // WhatsApp não oficial (Stevo): conecta pelo Servidor e a API Key da
+    // instância. Nasce ativa, sem depender da Meta.
     id: "stevo",
     name: "Stevo",
     category: "whatsapp_number",
@@ -310,7 +310,7 @@ export const integrationProviders: readonly IntegrationProviderDefinition[] = [
     initials: "ST",
     logoSurface: logoSurface("stevo"),
     description:
-      "Receba as conversas de anúncio do seu WhatsApp na Stevo, conectando pela URL do servidor e a API Key.",
+      "Receba as conversas de anúncio do seu WhatsApp na Stevo, conectando pelo Servidor e a API Key da instância.",
     gate: { kind: "inbound_provider", provider: "stevo" },
   },
   {

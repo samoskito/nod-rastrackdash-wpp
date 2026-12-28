@@ -488,7 +488,9 @@ export default async function LeadsPage({
                         </span>
                         {lead.stageObservation ? (
                           <span className="lead-stage-observation">
-                            Em observação
+                            {lead.notSentToMeta
+                              ? "Não enviado à Meta"
+                              : "Em observação"}
                           </span>
                         ) : null}
                       </td>
@@ -551,7 +553,11 @@ export default async function LeadsPage({
                     <span className="micro-label">Etapa atual</span>
                     <span className={`event-chip${lifecycleTone(lead)}`}>
                       {lifecycleLabel(lead)}
-                      {lead.stageObservation ? " · Em observação" : ""}
+                      {lead.stageObservation
+                        ? lead.notSentToMeta
+                          ? " · Não enviado à Meta"
+                          : " · Em observação"
+                        : ""}
                     </span>
                   </div>
                   <dl>

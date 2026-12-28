@@ -48,7 +48,9 @@ export function stevoEventOutcome(input: {
         return "Mesmo anúncio de novo: o contato já entrou por este clique";
       return input.observation
         ? "Lead do anúncio (em observação: nada enviado à Meta)"
-        : "Lead do anúncio";
+        : input.classification === "eligible_route_unresolved"
+          ? "Lead do anúncio (nada enviado: falta conectar a Meta deste anúncio)"
+          : "Lead do anúncio";
     default:
       return input.hasCtwa ? "Lead do anúncio" : "Registrado";
   }

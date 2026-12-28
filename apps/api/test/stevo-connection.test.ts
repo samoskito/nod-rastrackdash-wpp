@@ -1,3 +1,4 @@
+import { stevoServerUrlSchema } from "@wpptrack/shared";
 import { ConflictException, ForbiddenException, NotFoundException } from "@nestjs/common";
 import { describe, expect, it, vi } from "vitest";
 import { InboundWebhookConnectionsController } from "../src/inbound-webhooks/inbound-webhook-connections.controller";
@@ -119,7 +120,7 @@ function harness(fetchImpl = stevoFetch(), releaseStatus = "certified") {
 }
 
 describe("Stevo: conexao validada com /instance/profile", () => {
-  it("valida, mostra numero e nome, guarda a API Key criptografada e comeca em observacao", async () => {
+  it("valida, mostra numero e nome, guarda a API Key criptografada e nasce ativa", async () => {
     const h = harness();
     const result = await h.service.createConnection(
       W,
@@ -131,8 +132,8 @@ describe("Stevo: conexao validada com /instance/profile", () => {
     expect(String(url)).toBe(`${SERVER}/instance/profile`);
     expect((init as RequestInit).headers).toMatchObject({ apikey: API_KEY });
 
-    // Certified release or not, Stevo is born in observation.
-    expect(result.connection.status).toBe("observation");
+    // Certified reader: born sending, with no Meta required to connect.
+    expect(result.connection.status).toBe("production");
     expect(result.connection.provider).toBe("stevo");
     expect(result.connection.displayName).toBe("Clinica Exemplo");
     expect(result.connection.stevo).toEqual({
@@ -152,7 +153,7 @@ describe("Stevo: conexao validada com /instance/profile", () => {
     expect(h.channels[0]).toMatchObject({
       providerChannelId: "5511900000001",
       connectedPhone: "5511900000001",
-      status: "discovered",
+      status: "active",
     });
     expect(JSON.stringify(h.audits)).not.toContain(API_KEY);
   });
@@ -229,6 +230,12 @@ describe("Stevo: conexao validada com /instance/profile", () => {
     expect(
       readStevoProfile({ jid: "5511900000001@s.whatsapp.net", pushName: "X" }),
     ).toMatchObject({ number: "5511900000001", profileName: "X" });
+    // O painel da Stevo mostra só o host: o contrato completa o https.
+    expect(stevoServerUrlSchema.parse(" sm-exemplo.stevo.chat ")).toBe(
+      "https://sm-exemplo.stevo.chat",
+    );
+    expect(stevoServerUrlSchema.safeParse("http://a.stevo.chat").success).toBe(false);
+    expect(stevoServerUrlSchema.safeParse("javascript:alert(1)").success).toBe(false);
     expect(normalizeStevoServerUrl("https://a.stevo.chat/x?y=1", [".stevo.chat"])).toBe(
       "https://a.stevo.chat",
     );

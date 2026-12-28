@@ -77,6 +77,8 @@ export const leadListItemSchema = z.object({
    * sent to the Meta. The screens show "Em observação" next to the stage.
    */
   stageObservation: z.boolean().optional(),
+  /** The lead itself never went to the Meta: badge "Não enviado à Meta". */
+  notSentToMeta: z.boolean().optional(),
   firstMessageAt: z.string().datetime().nullable(),
   lastMessageAt: z.string().datetime().nullable(),
   createdAt: z.string().datetime(),

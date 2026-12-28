@@ -11,7 +11,6 @@ import { ProviderConversionDecisionRepository } from "../src/conversion-rules/pr
 import { ProviderConversionOrchestrator } from "../src/conversion-rules/provider-conversion-orchestrator.service";
 import { ProviderConversionPaidLeadResolver } from "../src/conversion-rules/provider-conversion-paid-lead-resolver.service";
 import { ProviderConversionRulesService } from "../src/conversion-rules/provider-conversion-rules.service";
-import { GlobalRuleAutoActivationService } from "../src/conversion-rules/provider-rule-global-auto-activation.service";
 import { CrmBoardService } from "../src/crm/crm-board.service";
 import { InboundWebhookProductionService } from "../src/inbound-webhook-production/inbound-webhook-production.service";
 import { InboundWebhookChannelRoutesService } from "../src/inbound-webhooks/inbound-webhook-channel-routes.service";
@@ -111,7 +110,7 @@ describe.skipIf(!optedIn)("Stevo no PostgreSQL descartável", () => {
     const stevoApi = new StevoApiAdapter((async (url: string | URL) =>
       new Response(
         JSON.stringify(
-          String(url).endsWith("/label")
+          String(url).endsWith("/label/list")
             ? { data: [{ id: "3", name: "Pagou" }] }
             : { data: { number: `55119000${String(++seq).padStart(5, "0")}`, profileName: "Clinica Exemplo" } },
         ),
@@ -157,7 +156,7 @@ describe.skipIf(!optedIn)("Stevo no PostgreSQL descartável", () => {
   });
 
   /** Workspace with a Meta route for the ad and one Stevo connection. */
-  async function setup() {
+  async function setup(options: { bornActive?: boolean; meta?: boolean } = {}) {
     const ws = (
       await db.workspace.create({
         data: { name: "Clínica fictícia", slug: `stevo-${randomUUID()}` },
@@ -202,7 +201,18 @@ describe.skipIf(!optedIn)("Stevo no PostgreSQL descartável", () => {
     const channel = await db.inboundWebhookChannel.findFirstOrThrow({
       where: { workspaceId: ws, connectionId: created.connection.id },
     });
-    await db.inboundWebhookChannelRoute.create({
+    if (!options.bornActive) {
+      // Connection created by 1.11.0, still in observation.
+      await db.inboundWebhookConnection.update({
+        where: { id: created.connection.id },
+        data: { status: "observation", productionActivatedAt: null },
+      });
+      await db.inboundWebhookChannel.update({
+        where: { id: channel.id },
+        data: { status: "discovered", productionActivatedAt: null },
+      });
+    }
+    if (options.meta !== false) await db.inboundWebhookChannelRoute.create({
       data: {
         workspaceId: ws, channelId: channel.id, routeKey: `route-${randomUUID()}`, validationStatus: "valid",
         metaBusinessConnectionWorkspaceId: ws, metaBusinessConnectionId: business.id,
@@ -296,6 +306,17 @@ describe.skipIf(!optedIn)("Stevo no PostgreSQL descartável", () => {
     return result.rule.id;
   }
 
+  /** Saving a rule activates the connection; back to a 1.11.0 observation. */
+  const observe = async (s: Setup) => {
+    await db.inboundWebhookConnection.update({
+      where: { id: s.connectionId },
+      data: { status: "observation", productionActivatedAt: null },
+    });
+    await db.inboundWebhookChannel.update({
+      where: { id: s.channelId },
+      data: { status: "discovered", productionActivatedAt: null },
+    });
+  };
   const statusOf = async (s: Setup) =>
     (await db.inboundWebhookConnection.findUniqueOrThrow({ where: { id: s.connectionId } })).status;
 
@@ -323,16 +344,84 @@ describe.skipIf(!optedIn)("Stevo no PostgreSQL descartável", () => {
     expect(state.channel.productionActivatedAt).not.toBeNull();
   });
 
-  it("sem rota válida: 409 e nada muda", async () => {
-    const s = await setup();
-    await db.inboundWebhookChannelRoute.deleteMany({ where: { channelId: s.channelId } });
-    const before = await stateOf(s);
-    const audits = await db.auditLog.count({ where: { workspaceId: s.ws } });
-    await expect(activate(s)).rejects.toMatchObject({ status: 409 });
-    expect(await stateOf(s)).toEqual(before);
-    expect(before.connection.status).toBe("observation");
-    expect(before.channel.status).toBe("discovered");
-    expect(await db.auditLog.count({ where: { workspaceId: s.ws } })).toBe(audits);
+  it("sem Meta: Ativar envio funciona (o telefone vem antes)", async () => {
+    const s = await setup({ meta: false });
+    await activate(s);
+    const state = await stateOf(s);
+    expect(state.connection.status).toBe("production");
+    expect(state.channel.status).toBe("active");
+  });
+
+  it("nasce ativa e, sem Meta, lead, frase e etiqueta aparecem sem nada enviado; com a Meta, o clique novo envia", async () => {
+    const s = await setup({ bornActive: true, meta: false });
+    expect(s.created.connection.status).toBe("production");
+    // Nenhuma Meta conectada: nem anúncio conhecido, nem conta, nem rota.
+    await db.metaAd.deleteMany({ where: { workspaceId: s.ws } });
+    await db.metaReportingAccountDestination.deleteMany({ where: { workspaceId: s.ws } });
+    await db.metaReportingAccount.deleteMany({ where: { workspaceId: s.ws } });
+    const ruleId = await rule(s);
+    const labelRuleId = await rule(s, {
+      name: "Etiqueta", triggerType: "provider_automation",
+      triggerPhrases: undefined, messageAuthorScope: undefined,
+      eventName: "ViewContent", triggerLabels: [{ id: "3", name: "Pagou" }],
+    });
+    itemQueue.enqueueProviderConversion.mockClear();
+    const contact = phone();
+    await receive(s, message(s, contact, { clid: "clid-sem-meta" }));
+    const lead = await db.lead.findFirstOrThrow({ where: { workspaceId: s.ws } });
+    expect(lead).toMatchObject({ observationOnly: true, ctwaClid: "clid-sem-meta" });
+    await receive(s, message(s, contact, { fromMe: true, text: "Pagamento confirmado!" }));
+    await receive(s, label(contact));
+    const executions = await db.providerConversionRuleExecution.findMany({ where: { workspaceId: s.ws } });
+    expect(new Set(executions.map((row) => row.providerRuleId))).toEqual(new Set([ruleId, labelRuleId]));
+    expect(executions.every((row) => row.status === "observed")).toBe(true);
+    expect(itemQueue.enqueueProviderConversion).not.toHaveBeenCalled();
+    expect(await db.inboundWebhookProductionItem.count({ where: { workspaceId: s.ws } })).toBe(0);
+    const logs = await db.conversionEventLog.findMany({ where: { workspaceId: s.ws, eventName: "LeadSubmitted" } });
+    expect(logs.map((log) => [log.status, log.errorCode])).toEqual([["shadow_observed", "meta_route_missing"]]);
+    expect((await leads.listLeads(s.ws, {} as never))[0]).toMatchObject({ id: lead.id, notSentToMeta: true });
+    await leads.deleteLead(s.ws, lead.id, userId);
+    expect(await db.lead.count({ where: { workspaceId: s.ws } })).toBe(0);
+
+    // Com a Meta conectada desde o início, a conexão nova já envia.
+    const ready = await setup({ bornActive: true });
+    await receive(ready, message(ready, phone(), { clid: "clid-com-meta" }));
+    expect(await db.inboundWebhookProductionItem.count({ where: { workspaceId: ready.ws } })).toBe(1);
+  });
+
+  it("Meta conectada depois: o lead antigo não é enviado e o clique novo do mesmo contato é", async () => {
+    const s = await setup({ bornActive: true, meta: false });
+    const reporting = await db.metaReportingAccount.findFirstOrThrow({ where: { workspaceId: s.ws } });
+    await db.metaReportingAccountDestination.deleteMany({ where: { workspaceId: s.ws } });
+    await db.metaReportingAccount.deleteMany({ where: { workspaceId: s.ws } });
+    const contact = phone();
+    await receive(s, message(s, contact, { clid: "clid-sem-meta" }));
+    expect(await db.lead.count({ where: { workspaceId: s.ws, observationOnly: true } })).toBe(1);
+
+    // The owner connects the Meta: account, destination and route.
+    await db.metaReportingAccount.create({ data: reporting as never });
+    await db.metaReportingAccountDestination.create({
+      data: { workspaceId: s.ws, reportingAccountId: reporting.id, conversionDestinationId: reporting.conversionDestinationId! },
+    });
+    await db.inboundWebhookChannelRoute.create({
+      data: {
+        workspaceId: s.ws, channelId: s.channelId, routeKey: `route-${randomUUID()}`, validationStatus: "valid",
+        metaBusinessConnectionWorkspaceId: s.ws, metaBusinessConnectionId: reporting.businessConnectionId!,
+        metaConversionDestinationWorkspaceId: s.ws, metaConversionDestinationId: reporting.conversionDestinationId!,
+      },
+    });
+    await new InboundWebhookChannelRoutesService(
+      db as never, new InboundWebhookMetaRouteReaderService(db as never),
+    ).reevaluateOpenEvents(s.ws, s.channelId);
+    expect(await db.inboundWebhookProductionItem.count({ where: { workspaceId: s.ws } })).toBe(0);
+    expect(await db.lead.count({ where: { workspaceId: s.ws, observationOnly: true } })).toBe(1);
+
+    await receive(s, message(s, contact, { clid: "clid-com-meta" }));
+    const item = await db.inboundWebhookProductionItem.findFirstOrThrow({ where: { workspaceId: s.ws } });
+    await production.processItem({ productionItemId: item.id, workspaceId: s.ws } as never);
+    const lead = await db.lead.findFirstOrThrow({ where: { workspaceId: s.ws } });
+    expect(lead).toMatchObject({ observationOnly: false, adId: s.adId });
+    expect(await db.conversionEventLog.count({ where: { leadId: lead.id, status: "ready_to_send" } })).toBe(1);
   });
 
   it("canal pausado pelo dono não é reativado", async () => {
@@ -344,18 +433,6 @@ describe.skipIf(!optedIn)("Stevo no PostgreSQL descartável", () => {
     expect(state.connection.status).toBe("observation");
   });
 
-  it("nasce em observação mesmo certificada; nem regra nem rotina automática a ativa", async () => {
-    const s = await setup();
-    expect(s.created.connection.status).toBe("observation");
-    await rule(s);
-    await rule(s, { name: "Específica", scope: "specific_numbers", channelIds: [s.channelId] });
-    expect(await statusOf(s)).toBe("observation");
-    await new GlobalRuleAutoActivationService(db as never, env, rules, {
-      getLockState: async () => ({ locked: false }),
-    } as never).tick(new Date());
-    expect(await statusOf(s)).toBe("observation");
-  });
-
   it("em observação: lead aparece com o selo em Leads e no CRM, regras observadas, nada para a Meta", async () => {
     const s = await setup();
     const ruleId = await rule(s);
@@ -364,6 +441,7 @@ describe.skipIf(!optedIn)("Stevo no PostgreSQL descartável", () => {
       triggerPhrases: undefined, messageAuthorScope: undefined,
       eventName: "ViewContent", triggerLabels: [{ id: "3", name: "Pagou" }],
     });
+    await observe(s);
     itemQueue.enqueueItem.mockClear();
     itemQueue.enqueueProviderConversion.mockClear();
     const contact = phone();
@@ -404,6 +482,7 @@ describe.skipIf(!optedIn)("Stevo no PostgreSQL descartável", () => {
   it("apagar um lead que já teve regra avaliada", async () => {
     const s = await setup();
     await rule(s);
+    await observe(s);
     const contact = phone();
     await receive(s, message(s, contact, { clid: "clid-apagar-regra" }));
     await receive(s, message(s, contact, { fromMe: true, text: "pagamento confirmado" }));
@@ -443,6 +522,7 @@ describe.skipIf(!optedIn)("Stevo no PostgreSQL descartável", () => {
   it("depois da ativação explícita só o que chega a partir dela é enviado", async () => {
     const s = await setup();
     await rule(s);
+    await observe(s);
     const before = phone();
     const old = await receive(s, message(s, before, { clid: "clid-antes" }));
     await activate(s);

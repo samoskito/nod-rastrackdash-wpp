@@ -116,6 +116,8 @@ export const crmLeadCardSchema = z.object({
   currency: z.string().min(3).max(3).nullable(),
   /** The stage came from a rule in observation (nothing sent to the Meta). */
   observation: z.boolean().optional(),
+  /** The lead itself never went to the Meta: badge "Não enviado à Meta". */
+  notSentToMeta: z.boolean().optional(),
   whatsappInstance: z
     .object({ id: z.string().min(1), name: z.string().min(1) })
     .nullable(),

@@ -95,7 +95,11 @@ export default async function LeadDetailPage({
         </span>
         <span className="status-chip">
           {leadStatusLabel(lead.status)}
-          {lead.stageObservation ? " · Em observação" : ""}
+          {lead.stageObservation
+            ? lead.notSentToMeta
+              ? " · Não enviado à Meta"
+              : " · Em observação"
+            : ""}
         </span>
         {canDeleteLead ? (
           <DeleteLeadButton

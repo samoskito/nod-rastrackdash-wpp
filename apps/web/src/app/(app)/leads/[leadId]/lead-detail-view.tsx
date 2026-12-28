@@ -376,7 +376,9 @@ export function LeadDetailView({
                 : "Sem evento"}
             </strong>
             {lead.stageObservation ? (
-              <span className="event-chip neutral">Em observação</span>
+              <span className="event-chip neutral">
+                {lead.notSentToMeta ? "Não enviado à Meta" : "Em observação"}
+              </span>
             ) : null}
           </footer>
         </section>

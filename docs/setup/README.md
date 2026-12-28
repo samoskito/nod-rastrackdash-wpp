@@ -73,7 +73,7 @@ Cole o [prompt oficial de onboarding](../AI_ONBOARDING_PROMPT.pt-BR.md) em Claud
 - [Webhook / n8n: conversão chamada pelo seu fluxo](n8n/README.md)
 - [Unnichat: conversas e automações como conversões (conexão por número)](unnichat.md)
 - [ROI Chat: entrada do anúncio e compra como conversões (uma URL por número)](roichat.md)
-- [Stevo: WhatsApp pela URL do servidor e API Key](stevo.md)
+- [Stevo: WhatsApp pelo Servidor e API Key da instância](stevo.md)
 - [GoHighLevel: entrada do lead e conversões das etapas do Workflow](gohighlevel.md)
 - [XMAX CRM: conversão pela etapa da oportunidade (em observação)](xmax.md)
 - [Kinbox: automação do Kinbox vira conversão (script pronto)](kinbox.md)

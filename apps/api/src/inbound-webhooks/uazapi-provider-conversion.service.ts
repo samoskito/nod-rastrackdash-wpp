@@ -306,24 +306,30 @@ export class UazapiProviderConversionService {
   }
 
   /**
-   * Paid lead of the phone. Stevo in observation: the lead that entered only
-   * through this connection is flagged `observationOnly` and carries no ad id
-   * (nothing may send for it), so its observed entry supplies the ad and the
-   * rule shows on the card. Never applies once the connection sends.
+   * Paid lead of the phone. Stevo: the lead that entered in observation, or
+   * before the Meta was connected, is flagged `observationOnly` and carries no
+   * ad id (nothing may send for it), so its observed entry supplies the ad and
+   * the rule shows on the card. `notSent` forces an `observed` execution.
    */
   private async resolveLead(input: {
     workspaceId: string;
     provider: ChannelOccurrenceProvider;
     connectionId: string;
     phone: string;
-  }): Promise<ProviderConversionPaidLeadResolutionDto> {
+  }): Promise<{
+    leadResolution: ProviderConversionPaidLeadResolutionDto;
+    notSent: boolean;
+  }> {
     const resolution = await this.paidLeads.resolve({
       workspaceId: input.workspaceId,
       phone: input.phone,
     });
     if (input.provider !== "stevo" || resolution.status !== "not_found")
-      return resolution;
-    return (await resolveObservationLead(this.prisma, input)) ?? resolution;
+      return { leadResolution: resolution, notSent: false };
+    const observed = await resolveObservationLead(this.prisma, input);
+    return observed
+      ? { leadResolution: observed, notSent: true }
+      : { leadResolution: resolution, notSent: false };
   }
 
   private async evaluateMessageRules(input: {
@@ -366,7 +372,7 @@ export class UazapiProviderConversionService {
       return { evaluated: false, eligibleExecutionId: null };
     }
 
-    const leadResolution = await this.resolveLead({
+    const { leadResolution, notSent } = await this.resolveLead({
       workspaceId: input.workspaceId,
       provider,
       connectionId: bridged.connectionId,
@@ -440,6 +446,7 @@ export class UazapiProviderConversionService {
         rule,
         channel,
         occurredAt,
+        notSent,
       });
 
       if (orchestration.eligibleExecutionId) {
@@ -844,7 +851,7 @@ export class UazapiProviderConversionService {
       return { evaluated: false, eligibleExecutionId: null };
     }
 
-    const leadResolution = await this.resolveLead({
+    const { leadResolution, notSent } = await this.resolveLead({
       workspaceId: input.workspaceId,
       provider,
       connectionId: bridged.connectionId,
@@ -929,6 +936,7 @@ export class UazapiProviderConversionService {
         rule,
         channel,
         occurredAt,
+        notSent,
       });
       if (orchestration.eligibleExecutionId) {
         eligibleExecutionId = orchestration.eligibleExecutionId;
@@ -947,6 +955,7 @@ export class UazapiProviderConversionService {
     rule: Rule;
     channel: GatedChannel | null;
     occurredAt: Date;
+    notSent: boolean;
   }): Promise<ProviderConversionOrchestrationResult> {
     const plan = this.dispositionPlan(input);
 
@@ -970,6 +979,7 @@ export class UazapiProviderConversionService {
     channel: GatedChannel | null;
     occurredAt: Date;
     manualRecovery?: boolean;
+    notSent?: boolean;
   }): {
     disposition: ProviderConversionTechnicalDisposition;
     recordIgnoredObservation: boolean;
@@ -997,6 +1007,7 @@ export class UazapiProviderConversionService {
             channel: input.channel,
             occurredAt: input.occurredAt,
             manualRecovery: input.manualRecovery === true,
+            notSent: input.notSent === true,
           }),
     };
   }
@@ -1174,6 +1185,7 @@ export class UazapiProviderConversionService {
     channel: GatedChannel | null;
     occurredAt: Date;
     manualRecovery: boolean;
+    notSent: boolean;
   }): ProviderConversionTechnicalDisposition {
     if (
       !input.config.conversionProductionEnabled ||
@@ -1193,6 +1205,11 @@ export class UazapiProviderConversionService {
       gate.removedAt === null
     ) {
       return { state: "observed", reasonCode: "connection_in_observation" };
+    }
+    // The lead itself was never sent (no Meta when it arrived): its rules are
+    // shown, never dispatched.
+    if (input.notSent) {
+      return { state: "observed", reasonCode: "lead_not_sent_to_meta" };
     }
     const blockedReason = this.productionContextBlock(input);
     if (blockedReason) {

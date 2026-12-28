@@ -19,7 +19,9 @@ import { normalizePhoneIdentity } from "../../../common/phone/phone-identity";
  * A plataforma guarda junto, em `stevoHeaders`, os headers x-stevo-event-id,
  * x-stevo-attempt e x-stevo-timestamp (o instanceToken e removido antes).
  *
- * Evento `Message` (recebida e enviada, nunca grupo):
+ * Evento `Message` (recebida, ou enviada de outro aparelho do numero) e
+ * `SendMessage` (enviada pela propria Stevo: painel, CRM ou API), nunca grupo.
+ * Os dois trazem o mesmo data.Info.ID, entao a mesma mensagem nao duplica:
  *   data.Info.{IsFromMe, IsGroup, Chat, Sender, SenderAlt, RecipientAlt,
  *              PushName, ID, Timestamp}
  *   data.text | data.Message.<tipo>.{text|caption}
@@ -134,7 +136,12 @@ export function readStevoEnvelope(payload: unknown): StevoEnvelope | null {
 }
 
 export function isStevoMessageEvent(event: string): boolean {
-  return event.toLowerCase() === "message";
+  return event.toLowerCase() === "message" || isStevoSentEvent(event);
+}
+
+/** Grupo SEND_MESSAGE: a instancia enviou a mensagem (sempre da equipe). */
+export function isStevoSentEvent(event: string): boolean {
+  return event.toLowerCase() === "sendmessage";
 }
 
 export function isStevoLabelEvent(event: string): boolean {
@@ -257,13 +264,16 @@ function parseTimestamp(value: unknown): Date | null {
 /** Leitura da mensagem; null quando faltam ID ou o bloco Info. */
 export function readStevoMessage(
   data: Record<string, unknown> | null,
+  sentByInstance = false,
 ): ParsedStevoMessage | null {
   if (!data) return null;
   const info = asRecord(data.Info ?? data.info);
   if (!info) return null;
   const messageId = boundedString(info.ID ?? info.Id ?? info.id, 255);
   if (!messageId) return null;
-  const fromMe = booleanField(info, ["IsFromMe", "isFromMe", "fromMe"]) ?? false;
+  const fromMe =
+    sentByInstance ||
+    (booleanField(info, ["IsFromMe", "isFromMe", "fromMe"]) ?? false);
   const isGroup =
     booleanField(info, ["IsGroup", "isGroup"]) === true ||
     isStevoGroupJid(info.Chat ?? info.chat);
@@ -386,7 +396,10 @@ function parsePayload(
     });
   }
 
-  const message = readStevoMessage(envelope.data);
+  const message = readStevoMessage(
+    envelope.data,
+    isStevoSentEvent(envelope.event),
+  );
   if (!message) return invalidResult("payload_validation_failed");
   const externalDeliveryId = envelope.headers.eventId ?? message.messageId;
 

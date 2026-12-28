@@ -632,6 +632,7 @@ export class CrmBoardService {
         ...(row.observed === true || lead.observationOnly === true
           ? { observation: true }
           : {}),
+        ...(lead.observationOnly === true ? { notSentToMeta: true } : {}),
         whatsappInstance:
           instance && instance.name.trim()
             ? { id: instance.id, name: instance.name }

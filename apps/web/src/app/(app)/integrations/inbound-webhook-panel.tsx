@@ -147,7 +147,7 @@ const inboundPasteInstructions: Record<string, string> = {
   roichat:
     "Cole esta URL no webhook deste número no ROI Chat: ela recebe a entrada do lead que veio do anúncio e a compra.",
   stevo:
-    "Na Stevo, abra Webhooks da instância, cole esta URL, marque Mensagens e Etiquetas e salve.",
+    "Na Stevo, abra a instância → Configurações → Webhook, cole esta URL, marque MESSAGE, SEND_MESSAGE e LABEL e salve.",
   gohighlevel:
     "No GoHighLevel, crie um Workflow da localização (gatilho de contato/conversa) com a ação Webhook (POST) e cole esta URL: ela recebe a entrada do lead que veio do anúncio.",
 };
@@ -204,7 +204,7 @@ function createDescription(provider: string, allowCreate: boolean): string {
     return "Dê um nome e informe o número de WhatsApp atendido pelo ROI Chat. Cada número tem a própria URL, que recebe a entrada do lead que veio do anúncio e a compra.";
   }
   if (provider === "stevo") {
-    return "Informe a URL do servidor e a API Key, valide e cadastre a URL gerada nos Webhooks da instância, na Stevo.";
+    return "Na Stevo, abra Instâncias → o número deste cliente → Visão geral → Dados para integração. Copie o Servidor e a API Key de lá: cada número tem os seus.";
   }
   if (provider === "gohighlevel") {
     return "Dê um nome e informe o ID da localização do GoHighLevel e o WhatsApp do cliente atendido nela. Uma conexão por localização; só contatos vindos de anúncio (CTWA) viram lead.";
@@ -512,15 +512,15 @@ export function InboundWebhookPanel({
           {selectedCreateProvider === "stevo" ? (
             <>
               <label>
-                <span className="field-label">URL do servidor</span>
+                <span className="field-label">Servidor</span>
                 <input
                   name="serverUrl"
-                  type="url"
+                  type="text"
                   inputMode="url"
                   autoComplete="off"
                   spellCheck={false}
                   maxLength={255}
-                  placeholder="https://suaempresa.stevo.chat"
+                  placeholder="Ex.: sm-exemplo.stevo.chat"
                   required
                   disabled={pendingAction === "create"}
                 />
@@ -539,7 +539,8 @@ export function InboundWebhookPanel({
                   disabled={pendingAction === "create"}
                 />
                 <span id="stevo-api-key-help" className="field-help muted">
-                  Fica guardada com criptografia e não volta a aparecer.
+                  É a chave deste número, não a chave geral (stevo_sk_…). Fica
+                  guardada com criptografia e não volta a aparecer.
                 </span>
               </label>
             </>
@@ -856,7 +857,9 @@ export function InboundWebhookPanel({
                           onClick={() => {
                             if (
                               window.confirm(
-                                "Ativar o envio desta conexão? Apenas canais ativos e com rota válida enviarão novos eventos.",
+                                connection.provider === "stevo"
+                                  ? "Ativar esta conexão? Os próximos leads do anúncio serão enviados assim que a Meta estiver conectada."
+                                  : "Ativar o envio desta conexão? Apenas canais ativos e com rota válida enviarão novos eventos.",
                               )
                             ) {
                               void runConnectionAction(
@@ -1024,9 +1027,11 @@ export function InboundWebhookPanel({
                               </span>
                               <div className="inbound-readiness-summary">
                                 <span
-                                  className={`event-chip ${readinessChipTone(readiness.state)}`}
+                                  className={`event-chip ${waitingForMeta(connection.provider, readiness) ? "warn" : readinessChipTone(readiness.state)}`}
                                 >
-                                  {readinessStateLabel(readiness.state)}
+                                  {waitingForMeta(connection.provider, readiness)
+                                    ? "Aguardando a Meta"
+                                    : readinessStateLabel(readiness.state)}
                                 </span>
                                 <small>
                                   Canal {channelStatusLabel(channel.status)}
@@ -1217,9 +1222,9 @@ export function InboundWebhookOneTimeSecretPanel({
           </strong>
           {secret.provider === "stevo" ? (
             <ol className="provider-conversion-payload-steps">
-              <li>Na Stevo, abra Webhooks da instância.</li>
+              <li>Na Stevo, abra a instância → Configurações → Webhook.</li>
               <li>Cole a URL abaixo.</li>
-              <li>Marque Mensagens e Etiquetas.</li>
+              <li>Marque MESSAGE, SEND_MESSAGE e LABEL.</li>
               <li>Salve.</li>
             </ol>
           ) : (
@@ -1500,6 +1505,20 @@ function ReadinessMetric({
       <span>{label}</span>
       <strong>{value}</strong>
     </div>
+  );
+}
+
+/** Stevo receives before the Meta is connected: not a blocked number. */
+function waitingForMeta(
+  provider: string,
+  readiness: InboundWebhookChannelDto["readiness"],
+) {
+  return (
+    provider === "stevo" &&
+    readiness.state === "blocked" &&
+    readiness.blockers.includes("route_not_configured") &&
+    !readiness.blockers.includes("connection_paused") &&
+    !readiness.blockers.includes("channel_paused")
   );
 }
 

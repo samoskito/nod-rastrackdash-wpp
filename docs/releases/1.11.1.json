@@ -1,0 +1,20 @@
+{
+  "version": "1.11.1",
+  "title": "Stevo: conexão mais simples, sem depender da Meta, com frase e etiqueta corrigidas",
+  "summary": "Conectar a Stevo ficou direto: copie o Servidor e a API Key do número, cole e pronto. A conexão já nasce ativa, e você valida o WhatsApp antes de conectar a Meta. As etiquetas e as frases enviadas pelo painel da Stevo, que não funcionavam na 1.11.0, foram corrigidas.",
+  "changes": "A conexão Stevo nasce ativa, sem passar por observação e sem exigir rota da Meta.\nSem a Meta conectada, o lead do anúncio aparece em Leads e no CRM com o selo Não enviado à Meta. As conversões de frase e etiqueta dele também aparecem, e nada é enviado.\nO campo Servidor aceita o endereço como a Stevo mostra, com ou sem https.\nO card e o guia dizem onde achar os dados na Stevo (Instâncias, o número, Visão geral, Dados para integração) e quais eventos marcar no webhook.\nCada número da Stevo é uma conexão, com o próprio Servidor e a própria API Key.",
+  "fixes": "Etiquetas: a lista de etiquetas era pedida num endereço que não existe na Stevo.\nEtiquetas em conversas identificadas por @lid agora acham o telefone do contato.\nFrase gatilho enviada pelo painel, CRM ou API da Stevo (evento SEND_MESSAGE) agora é lida. A mesma mensagem nunca conta duas vezes.\nLead de anúncio que chegava com a conexão ativa e sem Meta não aparecia em Leads. Agora aparece.",
+  "requirements": "Mesmas versões de Node, PostgreSQL e Redis. Nenhuma variável nova. A API e o web precisam ser atualizados juntos.",
+  "upgradeGuide": "Migration: nenhuma nova. Quem vem de uma versão anterior à 1.11.0 roda as da 1.11.0 no deploy da API, como sempre.\nVariáveis de ambiente: nenhuma.\nPreservação de customizações: atualize pelo Sync fork ou com git pull/merge do main, sem descartar as suas alterações. Se o seu fork tem visual próprio, siga Fork com personalizações em docs/setup/update.md. Marca, footer e licença não mudam.\nVerificação: na Stevo, abra a instância, Configurações, Webhook, e deixe marcados MESSAGE, SEND_MESSAGE e LABEL. Conexão criada na 1.11.0 que ainda está Em observação: abra e clique em Ativar envio uma vez, ou salve uma regra que use esse número. Depois clique no anúncio, mande uma mensagem e confira o lead em Eventos recebidos, em Leads e no CRM. Com a Meta conectada, um novo clique no anúncio já é enviado.",
+  "rollback": "Para voltar, faça o deploy da versão 1.11.0 na API e no web. Não há migration para desfazer. Limitação: na 1.11.0 as etiquetas da Stevo não funcionam, e o lead que chega sem a Meta conectada não aparece em Leads.",
+  "minVersion": null,
+  "breakingChange": false,
+  "components": "BOTH",
+  "links": [],
+  "tags": [
+    "stevo",
+    "whatsapp",
+    "integracoes",
+    "conversoes"
+  ]
+}

@@ -164,7 +164,7 @@ export function StevoReceivedEvents({
       ) : visible.length === 0 ? (
         <p className="muted conversion-received-empty">
           {items.length === 0
-            ? "Nenhum evento recebido ainda. Confira se a URL está colada nos Webhooks da instância, na Stevo."
+            ? "Nenhum evento recebido ainda. Na Stevo, confira a URL em Configurações → Webhook da instância."
             : "Nenhum evento encontrado para essa busca."}
         </p>
       ) : (

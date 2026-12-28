@@ -1,22 +1,24 @@
-# Stevo — WhatsApp pela URL do servidor e API Key
+# Stevo — WhatsApp pelo Servidor e API Key da instância
 
 A Stevo é um provedor de WhatsApp não oficial (derivado do Evolution GO). Com esta integração, o lead que chega pelo anúncio (clique para o WhatsApp) aparece em **Leads** e no **CRM**, e a frase gatilho enviada pela equipe e as etiquetas do WhatsApp viram conversões pelas regras de **Conversões**, como na Uazapi.
 
-A conexão é feita com a URL do servidor e a API Key da instância.
+A conexão é feita com o Servidor e a API Key da instância. Cada número (instância) tem os seus: para conectar dois números, faça duas conexões.
 
 ## 1. Pegue os dados na Stevo
 
-No painel da Stevo, abra a instância do número:
+No painel da Stevo, abra **Instâncias**, clique no número do cliente e, em **Visão geral**, vá até o card **Dados para integração**:
 
-- **URL do servidor**: o endereço do seu servidor, por exemplo `https://suaempresa.stevo.chat`.
-- **API Key**: a chave da instância.
+- **Servidor**: por exemplo `sm-exemplo.stevo.chat` (com ou sem `https://`). Não é `stevo.chat`.
+- **API Key**: a chave desse número. Não use a chave geral da conta (menu **API e Webhooks**, começa com `stevo_sk_`).
+
+Serve para instâncias do tipo **WhatsApp QR**. As de **API Oficial** não têm Servidor e não se conectam por aqui.
 
 A instância precisa estar conectada ao WhatsApp. Se estiver desconectada, a plataforma avisa e não cria a conexão.
 
 ## 2. Conecte na plataforma
 
 1. Abra **Integrações**, aba **WhatsApp**, e clique no card **Stevo**.
-2. Informe a **URL do servidor** e a **API Key**. O nome da conexão é opcional: se ficar vazio, usamos o nome do perfil do WhatsApp.
+2. Informe o **Servidor** e a **API Key**. O nome da conexão é opcional: se ficar vazio, usamos o nome do perfil do WhatsApp.
 3. Clique em **Validar e conectar**. A plataforma confere com a Stevo e mostra o número e o nome conectados.
 
 A API Key fica guardada com criptografia e não volta a aparecer. Para trocar, remova a conexão e conecte de novo.
@@ -25,30 +27,32 @@ A API Key fica guardada com criptografia e não volta a aparecer. Para trocar, r
 
 Logo depois de conectar, aparece a **URL do webhook** com o botão **Copiar URL**. Ela só é mostrada uma vez (se perder, abra a conexão e use **Gerar nova URL**).
 
-1. Na Stevo, abra **Webhooks** da instância.
+1. Na Stevo, abra a instância → **Configurações** → **Webhook**.
 2. Cole a URL.
-3. Marque **Mensagens** e **Etiquetas**.
-4. Salve.
+3. Marque **MESSAGE**, **SEND_MESSAGE** e **LABEL**. Sem SEND_MESSAGE, a frase enviada pela própria Stevo (painel ou CRM) não chega; sem LABEL, as etiquetas não chegam.
+4. Salve. A instância reconecta sozinha em cerca de 10 segundos.
 
-## 4. Mande um lead de teste pelo anúncio
+Se a instância já usa um webhook para outro sistema, não troque o endereço sem combinar: ela aceita um só.
 
-Toda conexão Stevo começa **Em observação**: nada é enviado à Meta nem ao Google até você ativar.
+## 4. Valide com um lead do anúncio
+
+A conexão já nasce ativa, e a Meta **não** precisa estar conectada para validar o telefone.
 
 1. Clique no anúncio (clique para o WhatsApp) e mande uma mensagem para o número.
 2. Abra a conexão e confira em **Eventos recebidos**:
-   - o **lead** de anúncio foi reconhecido (ele também aparece em **Leads** e no **CRM**, com o selo **Em observação**);
+   - o **lead** de anúncio foi reconhecido (ele também aparece em **Leads** e no **CRM**);
    - a **frase** gatilho, enviada pela equipe, apareceu (se você usa regra de frase);
    - a **etiqueta** aplicada na conversa apareceu (se você usa regra de etiqueta).
 
-Em cada evento, **Ver dados recebidos** mostra o que a Stevo enviou (chaves e tokens ficam ocultos) e **Apagar** apaga os dados guardados, depois de confirmar. Um lead de teste pode ser apagado em **Leads**.
+Em cada evento, **Ver dados recebidos** mostra o que a Stevo enviou (chaves e tokens ficam ocultos) e **Apagar** apaga os dados guardados, depois de confirmar.
 
-## 5. Ative o envio
+## 5. Conecte a Meta
 
-1. Na própria conexão, abra o número e confira o **Roteamento Meta**: precisa haver ao menos uma rota salva (a BM do cliente). Sem rota, o painel avisa e não ativa.
-2. O dono ou admin clica em **Ativar envio**. Um clique ativa a conexão e o número.
-3. Faça um teste com um **lead novo** (novo clique no anúncio). Quem entrou durante a observação continua marcado **Em observação** e não é enviado depois, mesmo que receba a frase ou a etiqueta.
+Sem a Meta conectada, o lead aparece com o selo **Não enviado à Meta** e pode ser apagado em **Leads**. Nem ele nem as conversões dele são enviados.
 
-Criar ou editar uma regra em **Conversões** nunca ativa a Stevo sozinha.
+Depois de conectar a Meta do cliente (a BM dona do anúncio), faça um **clique novo no anúncio**: esse lead já é enviado.
+
+Conexões criadas na versão 1.11.0 podem estar **Em observação**: abra a conexão e clique em **Ativar envio** uma vez.
 
 ## O que a plataforma lê
 
@@ -66,4 +70,4 @@ Só lead pago entra nas conversões: conversa sem anúncio não vira conversão 
 - Variável opcional na API: `STEVO_ALLOWED_HOST_SUFFIXES` (domínios aceitos para a URL do servidor, separados por vírgula; padrão `.stevo.chat`). Só servidores HTTPS nesses domínios são aceitos.
 - A API Key é criptografada com a mesma chave dos payloads de webhook (`INBOUND_WEBHOOK_ENCRYPTION_KEY`).
 - O leitor `inbound_parser_stevo_v1` já vem certificado pela migration.
-- O formato dos eventos de etiqueta ainda não foi conferido com um exemplo real. Confira o primeiro em **Eventos recebidos** antes de ativar o envio.
+- O formato dos eventos de etiqueta segue a documentação da Stevo, mas ainda não foi conferido com um exemplo real. Confira o primeiro em **Eventos recebidos**.

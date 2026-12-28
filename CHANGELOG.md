@@ -7,6 +7,21 @@ Version 1.0.0 was the initial public release of the `nod-rastrackdash-wpp` stude
 
 ## [Unreleased]
 
+## [1.11.1] - 2026-12-28
+
+Upgrade notes for students: [`docs/releases/1.11.1.json`](docs/releases/1.11.1.json). **No migration. No new variable.**
+
+### Changed
+
+- Stevo: a conexão nasce ativa e não exige rota da Meta. Sem a Meta, o lead do anúncio aparece em **Leads** e no **CRM** com o selo **Não enviado à Meta**, e nada é enviado.
+- Stevo: o campo **Servidor** aceita o endereço sem `https://`; card e guia mostram onde achar Servidor e API Key e quais eventos marcar.
+
+### Fixed
+
+- Stevo: a lista de etiquetas usa `/label/list` (a rota anterior não existe).
+- Stevo: etiqueta em conversa `@lid` usa o telefone de `remoteJid`/`number`.
+- Stevo: `SendMessage` (enviada pela própria Stevo) é lida como mensagem da equipe, sem duplicar o `Message`.
+
 ## [1.11.0] - 2026-12-28
 
 Upgrade notes for students: [`docs/releases/1.11.0.json`](docs/releases/1.11.0.json). **Migrations: five additive migrations (`20261228120000` to `20261228120400`). No mandatory variable (optional `STEVO_ALLOWED_HOST_SUFFIXES`).**

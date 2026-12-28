@@ -1445,6 +1445,7 @@ export class LeadsService {
 
     return {
       ...(stageObservation ? { stageObservation: true } : {}),
+      ...(lead.observationOnly === true ? { notSentToMeta: true } : {}),
       id: lead.id,
       workspaceId: lead.workspaceId,
       name: lead.name,

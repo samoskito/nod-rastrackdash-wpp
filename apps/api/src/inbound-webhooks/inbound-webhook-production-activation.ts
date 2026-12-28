@@ -146,9 +146,13 @@ export function nextMutationTime(previous: Date): Date {
  * (InboundWebhookMetaRouteReaderService.previewRoute by adId), so its bridged
  * channels never carry InboundWebhookChannelRoute rows. Requiring one there
  * would make every UAZAPI activation impossible.
+ *
+ * Stevo: the phone is connected first and the Meta later (often by another
+ * person). The route is still mandatory to SEND; without it the lead shows in
+ * Leads and in the CRM as not sent (see observation-entry-lead.ts).
  */
 export function metaRouteRequiredForProvider(provider: string): boolean {
-  return !isBridgedWhatsappProvider(provider);
+  return provider !== "stevo" && !isBridgedWhatsappProvider(provider);
 }
 
 /**

@@ -31,10 +31,10 @@ export function productionDirectEligible(
 }
 
 /**
- * Stevo (decisão do dono, 28/12/2026): o leitor é validado, mas toda conexão
- * nova começa em observação e só o dono/admin do workspace ativa o envio.
+ * Integrações que, mesmo com leitor validado, nascem em observação. Hoje
+ * nenhuma: a Stevo nasce ativa (decisão do dono, 28/12/2026).
  */
-const ALWAYS_BORN_IN_OBSERVATION: readonly string[] = ["stevo"];
+const ALWAYS_BORN_IN_OBSERVATION: readonly string[] = [];
 
 export function startsInObservation(provider: string): boolean {
   return ALWAYS_BORN_IN_OBSERVATION.includes(provider);

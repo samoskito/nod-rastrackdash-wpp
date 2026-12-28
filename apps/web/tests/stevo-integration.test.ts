@@ -164,17 +164,18 @@ describe("Stevo", () => {
   it("asks for server URL and API Key, with an optional name", () => {
     renderPanel();
 
-    const url = screen.getByLabelText("URL do servidor") as HTMLInputElement;
+    const url = screen.getByLabelText("Servidor") as HTMLInputElement;
     const key = screen.getByLabelText("API Key") as HTMLInputElement;
     const name = screen.getByLabelText(/Nome da conexão \(opcional\)/) as HTMLInputElement;
-    expect(url.type).toBe("url");
+    // Texto: o painel da Stevo mostra só o host, sem https://.
+    expect(url.type).toBe("text");
     expect(url.required).toBe(true);
     expect(key.type).toBe("password");
     expect(key.autocomplete).toBe("off");
     expect(key.required).toBe(true);
     expect(name.required).toBe(false);
     expect(
-      screen.getByText("Fica guardada com criptografia e não volta a aparecer."),
+      screen.getByText(/não a chave geral \(stevo_sk_…\)/),
     ).toBeTruthy();
     expect(screen.getByRole("button", { name: /Validar e conectar/ })).toBeTruthy();
   });
@@ -192,7 +193,7 @@ describe("Stevo", () => {
     }));
     renderPanel({ createAction });
 
-    fireEvent.change(screen.getByLabelText("URL do servidor"), {
+    fireEvent.change(screen.getByLabelText("Servidor"), {
       target: { value: "https://clinica.stevo.chat" },
     });
     fireEvent.change(screen.getByLabelText("API Key"), {
@@ -205,7 +206,7 @@ describe("Stevo", () => {
     await waitFor(() =>
       expect(screen.getByText(/Conectado: Clínica Exemplo · 5511900000001/)).toBeTruthy(),
     );
-    expect(screen.getByText("Marque Mensagens e Etiquetas.")).toBeTruthy();
+    expect(screen.getByText("Marque MESSAGE, SEND_MESSAGE e LABEL.")).toBeTruthy();
     expect(screen.getByRole("button", { name: /Copiar URL/ })).toBeTruthy();
   });
 

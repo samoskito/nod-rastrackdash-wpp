@@ -7,6 +7,8 @@ import {
 } from "../common/phone/phone-identity";
 import { PrismaService } from "../common/prisma/prisma.service";
 import {
+  META_PENDING_LOG_ERROR_CODE,
+  META_PENDING_LOG_ERROR_MESSAGE,
   OBSERVATION_LOG_ERROR_CODE,
   OBSERVATION_LOG_ERROR_MESSAGE,
   OBSERVATION_LOG_STATUS,
@@ -72,11 +74,12 @@ export class ObservationEntryLeadService {
       connection.status === "production" &&
       connection.productionActivatedAt !== null &&
       delivery.firstReceivedAt < connection.productionActivatedAt;
-    if (connection.status !== "observation" && !beforeActivation) return 0;
+    const observing = connection.status === "observation" || beforeActivation;
+    if (!observing && connection.status !== "production") return 0;
 
     let recorded = 0;
     for (const entry of entries) {
-      if (await this.materialize(delivery, entry)) recorded += 1;
+      if (await this.materialize(delivery, entry, observing)) recorded += 1;
     }
     return recorded;
   }
@@ -84,6 +87,7 @@ export class ObservationEntryLeadService {
   private async materialize(
     delivery: DeliveryRef,
     parsed: ParsedInboundWebhookEvent,
+    observing: boolean,
   ): Promise<boolean> {
     const phone = normalizePhoneIdentity(parsed.contact.phoneNumber);
     const phoneHash = hashPhoneIdentity(parsed.contact.phoneNumber);
@@ -95,9 +99,13 @@ export class ObservationEntryLeadService {
         connectionId: delivery.connectionId,
         dedupeKey: parsed.dedupeKey,
       },
-      select: { id: true, channelId: true },
+      select: { id: true, channelId: true, classification: true },
     });
     if (!event) return false;
+    // Active connection: a routed entry is production's; only the one without
+    // a Meta route is recorded here, so the lead never disappears.
+    if (!observing && event.classification !== "eligible_route_unresolved")
+      return false;
     const dedupeKey = observationEntryDedupeKey({
       connectionId: delivery.connectionId,
       dedupeKey: parsed.dedupeKey,
@@ -160,8 +168,12 @@ export class ObservationEntryLeadService {
             attributionStatus: parsed.adId
               ? "attributed"
               : "organic_or_unattributed",
-            errorCode: OBSERVATION_LOG_ERROR_CODE,
-            errorMessage: OBSERVATION_LOG_ERROR_MESSAGE,
+            errorCode: observing
+              ? OBSERVATION_LOG_ERROR_CODE
+              : META_PENDING_LOG_ERROR_CODE,
+            errorMessage: observing
+              ? OBSERVATION_LOG_ERROR_MESSAGE
+              : META_PENDING_LOG_ERROR_MESSAGE,
             sourcePayload: {
               provider: parsed.provider,
               connectionId: delivery.connectionId,

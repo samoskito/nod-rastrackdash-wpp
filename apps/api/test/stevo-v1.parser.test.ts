@@ -164,6 +164,20 @@ describe("Stevo v1 parser", () => {
     });
   });
 
+  it("SendMessage (enviada pela Stevo) e da equipe e nao duplica o Message do mesmo ID", () => {
+    const info = { ID: "MSG-SENT", IsFromMe: true, Sender: `${INSTANCE}@s.whatsapp.net` };
+    const base = message({ info, text: "Pagamento confirmado" });
+    const parse = (payload: unknown) => parseStevoV1Webhook(payload, context);
+    const sent = parse({ ...base, event: "SendMessage" });
+    expect(sent.events[0]?.message).toMatchObject({
+      direction: "outbound",
+      authorType: "organization_member",
+      text: "Pagamento confirmado",
+    });
+    expect(sent.events[0]?.contact.phoneNumber).toBe(LEAD);
+    expect(sent.events[0]?.dedupeKey).toBe(parse(base).events[0]?.dedupeKey);
+  });
+
   it("an outbound message never carries a CTWA entry", () => {
     const outbound = ctwaMessage();
     outbound.data.Info.IsFromMe = true;
@@ -296,6 +310,29 @@ describe("Stevo: eventos de etiqueta (leitor tolerante)", () => {
       labeled,
       phone: LEAD,
     });
+  });
+
+  it("le o formato documentado pela Stevo, inclusive com jid @lid", () => {
+    const data = {
+      jid: `${LEAD}@s.whatsapp.net`,
+      remoteJid: `${LEAD}@s.whatsapp.net`,
+      number: LEAD,
+      lid: null,
+      labelId: "7",
+      timestamp: "2026-01-01T12:00:00Z",
+      labeled: true,
+    };
+    expect(readStevoLabelAssociation(data)).toMatchObject({
+      labelId: "7",
+      labeled: true,
+      phone: LEAD,
+    });
+    expect(
+      readStevoLabelAssociation({ ...data, jid: "123456789012345@lid" })?.phone,
+    ).toBe(LEAD);
+    expect(
+      readStevoLabelAssociation({ ...data, jid: "123-456@g.us" })?.phone,
+    ).toBeNull();
   });
 
   it("group chats have no phone and unreadable events are null", () => {

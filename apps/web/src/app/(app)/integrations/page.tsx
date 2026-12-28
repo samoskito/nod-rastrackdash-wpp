@@ -1510,17 +1510,16 @@ export default async function IntegrationsPage({
       })}
     </div>
   );
-  // Stevo (WhatsApp não oficial): URL do servidor + API Key. Começa em
-  // observação; os leads aparecem em Leads e no CRM com o selo.
+  // Stevo (WhatsApp não oficial): Servidor + API Key da instância. Nasce ativa;
+  // sem a Meta conectada, o lead aparece com o selo "Não enviado à Meta".
   const stevoPanel = (
     <div className="integration-modal-stack">
       <div className="integration-modal-note">
-        <strong>Conecte pela URL do servidor e a API Key</strong>
+        <strong>Conecte pelo Servidor e a API Key da instância</strong>
         <p className="muted">
-          Conferimos os dados na Stevo e mostramos o número conectado. A conexão
-          começa em observação: os leads aparecem em Leads e no CRM com o selo
-          “Em observação” e nada vai para a Meta nem para o Google até você
-          clicar em “Ativar envio”.
+          Conferimos os dados na Stevo e mostramos o número conectado. Os leads
+          do anúncio já aparecem em Leads e no CRM. A Meta pode ser conectada
+          depois: até lá, eles ficam com o selo “Não enviado à Meta”.
         </p>
       </div>
       {inboundPanel("stevo")}
