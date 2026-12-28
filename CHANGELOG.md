@@ -11,6 +11,11 @@ Version 1.0.0 was the initial public release of the `nod-rastrackdash-wpp` stude
 
 - Stevo (WhatsApp não oficial, port do SaaS): card em **Integrações → WhatsApp**, conexão pela URL do servidor e a API Key, URL do webhook exibida uma vez com o passo a passo, e **Eventos recebidos** dentro da conexão (ver dados mascarados e apagar). As regras de **frase** e de **etiqueta** aceitam números da Stevo. A conexão começa em observação e o envio é ativado por **Ativar envio**. Variável opcional `STEVO_ALLOWED_HOST_SUFFIXES` (padrão `.stevo.chat`). Guia: [`docs/setup/stevo.md`](docs/setup/stevo.md).
 
+### Fixed
+
+- Webhooks recebidos: a leitura de uma mensagem podia esperar 30 segundos quando o leitor começava antes de a API marcar a entrega como "na fila". Agora a reserva é refeita na hora, sem tomar a entrega de outro leitor.
+- Leads: o selo **Em observação** ganhou linha própria e não cobre mais a data.
+
 ## [1.10.0] - 2026-12-18
 
 Upgrade notes for students: [`docs/releases/1.10.0.json`](docs/releases/1.10.0.json). **No migration. No new variable.**
