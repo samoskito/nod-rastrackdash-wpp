@@ -347,6 +347,7 @@ function makeHarness(initialUsers: UserState[] = []) {
     "metaCredential",
     "metaIntegration",
     "uazapiChatLabelState",
+    "stevoChatLabelState",
     "lead",
     "whatsappInstance",
     "conversionEventLog",

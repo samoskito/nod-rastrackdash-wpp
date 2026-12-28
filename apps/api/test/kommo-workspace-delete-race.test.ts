@@ -76,6 +76,7 @@ function attachWorkspaceDeleteConsumer(
     "pipedrivePipelineCatalog",
     "pipedriveConnection",
     "uazapiChatLabelState",
+    "stevoChatLabelState",
     "whatsappInstance",
     "funnelStageConfiguration",
     "webhookLog",

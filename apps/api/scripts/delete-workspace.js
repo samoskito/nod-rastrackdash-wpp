@@ -30,6 +30,7 @@ const order = [
   "integrationEndpoint",
   "inboundWebhookChannelRoute",
   "inboundWebhookChannel",
+  "stevoChatLabelState",
   "inboundWebhookConnection",
   "externalIngestionRecord",
   "externalSyncCursor",
